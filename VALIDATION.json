@@ -1,7 +1,7 @@
 {
   "aircraft": "JFD-28 Courier",
   "quality": "Balanced",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "gameVersion": "0.34.6",
   "files": [
     {
@@ -17,7 +17,7 @@
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
       "name": "CurrentAirframeDamage.dll",
-      "sha256": "845ABE675C84EEA8D960AD1CD2E3AB4779ECDE198D9DD6242B0D7880788F76AA"
+      "sha256": "0F0100717BDAD9A9F92188CBF044249C8860ADFC39C9718CEDE55A2327A22192"
     },
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
@@ -33,7 +33,7 @@
   "retroKitVersion": "0.4.1",
   "nativeReviews": [
     {
-      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Regression-20261127-095305",
+      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Regression-20261129-162906",
       "checks": [
         {
           "aircraft": "JFD-28 Courier",
@@ -53,7 +53,7 @@
         },
         {
           "rampReleasedAfterBothSupportsFail": true,
-          "rampSeparation": 5.05729,
+          "rampSeparation": 5.18456459,
           "rampRepairedWithSupports": true
         },
         {
@@ -67,14 +67,14 @@
           "physicalGearDebris": true,
           "visualWheelsFollowNativeDebris": true,
           "coreHp": 100.0,
-          "coordinatorPeakMs": 3.9525,
+          "coordinatorPeakMs": 3.5173,
           "gearOriginPairs": 7
         }
       ],
       "scope": "Native support-loss, authored gear animation, physical debris and ramp repair. This is not a frame-time benchmark."
     },
     {
-      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Flight-20261127-095344",
+      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Flight-20261129-162946",
       "checks": [
         {
           "aircraft": "JFD-28 Courier",
@@ -94,7 +94,7 @@
         },
         {
           "rampReleasedAfterBothSupportsFail": true,
-          "rampSeparation": 6.4124794,
+          "rampSeparation": 5.43941259,
           "rampRepairedWithSupports": true
         },
         {
@@ -108,7 +108,7 @@
           "physicalGearDebris": true,
           "visualWheelsFollowNativeDebris": true,
           "coreHp": 100.0,
-          "coordinatorPeakMs": 3.541,
+          "coordinatorPeakMs": 3.7733,
           "gearOriginPairs": 7
         }
       ],
@@ -202,7 +202,7 @@
   "hangarExit": true,
   "windowCabin": true,
   "scope": "Native single-player reviews and real-game single-player runs listed here. No multiplayer certification and no claim beyond the listed runs.",
-  "basedOn": "published 0.2.1 package + water contact taken at the hull (CourierWaterline)",
+  "basedOn": "0.2.2 + cockpit work: windscreen opened from the inside (CourierWindscreen), ceiling camera screens removed and cabin edges cleaned (CourierBayAndScreens), redesigned MFD pages and dark rear screens in flight (CourierMfdPages), display brightness, MASTER WARN/CAUTION and night panel flood (CourierCockpitLighting), ADAPT bezel title (CourierCockpitLighting), radial menu on '.' and the native target camera on ADAPT (CourierCockpitMenu). Family DLLs, data DLL and bundle identical to 0.2.2.",
   "retroKitEvidence": [
     "Type12RetroKit 0.4.1: build-type12-retro.ps1 PASS (RetroIgnitionPolicyTests: 3 km lands, 6 km fuel-bound unsafe).",
     "Ignus (Terrain_naval) planner scan, fixture: 0.4.0 67/84 resolved (every 2.5 km case refused); 0.4.1 56/56 at 0.3/1.2/2.5/3.5 km AGL.",
@@ -210,10 +210,12 @@
     "Real flight over Ignus at 700 m AGL with 0.4.1: touchdown 1.0 m/s."
   ],
   "runtimeEvidence": [
-    "Owner video 27/11/2026: cockpit pieces displaced in a ~3 m pass at 805 km/h over the sea, before contact.",
-    "0.2.1 pass at 805 km/h over open sea: vertical fins and nose side shells/frames lost their joints below HUD 2.8 m, the belly about 6 m above the sea (flight-waterpass-20261127-073605, flight-waterpass-wet-20261127-081114); the native water check uses each part's lift point, 9 m below the fins and 0.9 m below the wheel line for the nose (flight-waterline-lift-20261127-081305).",
-    "0.2.2 (CourierWaterline): pass held at HUD 8, 4, 3, 2, 1.5, 1 and 0.5 m, 0 parts lost (flight-waterpass-022e-high-20261127-082933); descending into the sea, 0 parts lost down to the wheel line 2.5 m below the sea, first wet part the forward belly with the wheel line 2.95 m below the sea (belly at the waterline), then the native breakup (flight-waterpass-022e-contact-20261127-082848).",
-    "Root keeps the native depth once the hull is in the sea (native buoyancy after a ditching): HUD 8 to 0.5 m, 0 lost (flight-waterpass-022f-high-20261127-095208); first wet part with the belly at the waterline (flight-waterpass-022f-contact-20261127-095125).",
-    "Ditching at 100 km/h, belly brought onto the sea and released at idle: 0.2.2 stays intact and sinks at about 2.4 m/s (flight-ditch5-022-20261127-094656); 0.2.1 had lost 55 parts to water drag on the fins and nose before contact and sank at about 1.9 m/s (flight-ditch4-021-20261127-093722). Neither floats in this probe."
+    "All probe runs use the native HDR capture path (NativeGameCapture). The final runtime is byte-identical to the test copy that ran the last title, native and radial checks; earlier cockpit evidence ran on intermediate builds of the same files.",
+    "Windscreen: glass seen from the eye reaches 17 deg ahead, only a ~8 deg slit was visible in 0.2.2 (flight-ws-base-20261128-140048); clipped opening with clean edge (flight-ws-clip-20261128-141112); nose crown frames hidden only for cameras within 3 m of the eye (flight-ws-frames-20261128-142810); 33-view seat grid against 0.2.2 (flight-ws-grid-20261128-151003 x flight-ws-grid022-20261128-151037); rail flaps flattened (flight-ws-flat11-20261128-172306); backing, ceiling normals and hatches (flight-ws-cab10-20261129-013337); final opening 'top 17.4 deg ahead, 10.9 at 42, 4.5 at 50' (flight-ws-glass42-20261129-022319).",
+    "Windscreen with other heads and suns: eye, lean 0.22 m left/right, up 0.15, down 0.10, forward/back 0.20 m, at 07:00, 12:00, 17:30 and 20:30 (LevelInfo.SetTimeOfDay), 58 views, no holes or cut edges (flight-wsheads1-20261129-160610).",
+    "MFD pages in per-screen proportions, PING/LOCK simulated (flight-mfd4-20261129-045429); rear CARGO, AUX and repeater screens UnityBlack in flight at 2886 m, pages on the ground (flight-mfoff-flight-20261129-143953, flight-mfoff-ground-20261129-144035).",
+    "Brightness and annunciators: day clear, FUEL LOW, LOCK, clear, night (brightness 0.40, daylight 0.00), night LOCK + FUEL LOW, matching the simulated states (flight-ck5-20261129-141432). Fire, engine damage and missiles were not exercised in real flight.",
+    "Radial menu on the final runtime, in flight at about 2900 m: TAXI, CARGO BAY, TARGET, 25 km, sensor maximum and AUTO each selected, the wheel closed and the native Eject page restored after each; the native TargetCam takes over when a target is selected; gear down returns AUTO (flight-radial023b-20261129-172907). The run before it (flight-radial023-20261129-172737) landed the TAXI and 25 km picks on later wedges (CARGO BAY, 100 km); the probe writes the wheel's mouse delta while live mouse input is also read, and the repeat on the same binary picked every wedge.",
+    "ADAPT bezel title: all five engraved titles resolved (10/10, 17/17, 13/13, 10/10, 11/11 letters), 7 cover and 183 letter triangles (flight-bezeltitle7-20261129-162503); from the eye at 07:00, 12:00, 17:30 and 20:30 with the overlay on and off, only the pixels inside the letters' box change (flight-bezeltitle9-20261129-162802)."
   ]
 }

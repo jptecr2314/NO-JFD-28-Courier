@@ -61,6 +61,9 @@ namespace Japensou.NuclearOption.CurrentDamage
         {
             if (!IsCourier(__0)) return;
             CurrentAirframeDamagePlugin.Log.LogInfo("Courier screens: ceiling camera screens off; framed flank screens follow the landing gear.");
+            // windscreen first: the backing is then built from the skin already opened in front of the glazing
+            try { CourierWindscreen.Apply(__0, PilotEye); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier windscreen: " + e.Message); }
             try { CockpitBacking.Build(__0); }
             catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier cockpit backing: " + e.Message); }
         }
@@ -124,6 +127,24 @@ namespace Japensou.NuclearOption.CurrentDamage
             return best;
         }
 
+        // Owner, 28/11/2026 ("outra coisa q tu pode remover são essas duas telas da parte de cima"): the ceiling submesh of each
+        // flank screen is dropped from a copy of its mesh, so the dark screen is gone; the framed screen keeps its submesh.
+        private static readonly Dictionary<Mesh, Mesh> NoCeiling = new Dictionary<Mesh, Mesh>();
+        private static readonly HashSet<Mesh> CeilingRemoved = new HashSet<Mesh>();
+
+        private static void RemoveCeiling(MeshRenderer screen, int ceiling)
+        {
+            var filter = screen.GetComponent<MeshFilter>(); var mesh = filter?.sharedMesh;
+            if (mesh == null || CeilingRemoved.Contains(mesh) || !mesh.isReadable || ceiling >= mesh.subMeshCount) return;
+            if (!NoCeiling.TryGetValue(mesh, out var copy))
+            {
+                copy = UnityEngine.Object.Instantiate(mesh); copy.name = mesh.name + " (no ceiling screen)";
+                copy.SetTriangles(new int[0], ceiling, false);
+                NoCeiling[mesh] = copy; CeilingRemoved.Add(copy);
+            }
+            filter.sharedMesh = copy;
+        }
+
         private static void AfterMfdLateUpdate(Component __instance)
         {
             try
@@ -150,7 +171,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                         state.CeilingIndex[name] = ceiling = FindCeiling(s, aircraft.transform);
                         CurrentAirframeDamagePlugin.Log.LogInfo($"Courier screens: {name} ceiling submesh {ceiling}.");
                     }
-                    if (ceiling >= 0) s.SetPropertyBlock(Dark(), ceiling);
+                    if (ceiling >= 0) { s.SetPropertyBlock(Dark(), ceiling); RemoveCeiling(s, ceiling); }
                 }
 
                 if (up)
@@ -189,7 +210,10 @@ namespace Japensou.NuclearOption.CurrentDamage
         // Dark backing behind the nose's inward cockpit coating (item 3 above).
         private static class CockpitBacking
         {
-            private const float Reach = 4f, Inset = .04f;
+            // 6 m (was 4): the upper side rails behind the pilot are 4.1 m from the eye, and the skin's fold there showed as pale
+            // sky-lit slabs (owner, 29/11/2026: dedicated pass on the cockpit; flight-ws-flat11-20261128-172306 ws-gm090_p15,
+            // picked as livery skin CURRENT_NATIVE_SURFACE_41 in flight-ws-pick2-20261129-002942).
+            private const float Reach = 6f, Inset = .04f, Grow = .005f;
             private static readonly Dictionary<Mesh, Mesh> Backings = new Dictionary<Mesh, Mesh>();
             private static readonly Dictionary<Mesh, Mesh> Coatings = new Dictionary<Mesh, Mesh>();
             private static Material material;
@@ -220,7 +244,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                     if (skin.transform.Find("Courier cockpit backing") != null) continue;
                     var source = skin.GetComponent<MeshFilter>()?.sharedMesh;
                     if (source == null || !source.isReadable) continue;
-                    if (!Backings.TryGetValue(source, out var mesh)) Backings[source] = mesh = Backing(source, skin.transform.InverseTransformPoint(root.TransformPoint(PilotEye)));
+                    if (!Backings.TryGetValue(source, out var mesh)) Backings[source] = mesh = Backing(source, skin.transform.InverseTransformPoint(root.TransformPoint(PilotEye)), skin.transform.InverseTransformDirection(-root.up).normalized);
                     if (mesh == null) continue;
                     var go = new GameObject("Courier cockpit backing") { layer = skin.gameObject.layer };
                     go.transform.SetParent(skin.transform, false);
@@ -241,17 +265,33 @@ namespace Japensou.NuclearOption.CurrentDamage
                 CurrentAirframeDamagePlugin.Log.LogInfo($"Courier cockpit backing: {built} skins, {triangles} triangles; {coatings.Count} coatings face the cabin.");
             }
 
-            private static Mesh Backing(Mesh source, Vector3 eye)
+            // Normals halfway between "to the eye" and straight down: facing the eye alone, the backing seen through the gaps between
+            // the cabin's ceiling panels caught the sky's ambient light and drew pale lines (flight-ws-id2, 85 px per view).
+            // Moved straight toward the eye, the backing's seams sat exactly behind the skin's from the pilot's seat, so hairline
+            // cracks between skin triangles showed the outside as single bright pixels on the dark wall (up to 190 on ~25,
+            // positions changing run to run: flight-ws-cab9-20261129-012817 ws-gm120_p15). Each backing triangle now has its own
+            // vertices and grows by Grow in its plane, so neighbours overlap across the seam.
+            private static Mesh Backing(Mesh source, Vector3 eye, Vector3 down)
             {
-                var v = source.vertices; var tri = source.triangles; var keep = new List<int>();
+                var v = source.vertices; var tri = source.triangles; var uv = source.uv; bool uvs = uv != null && uv.Length == v.Length;
+                var nv = new List<Vector3>(); var nn = new List<Vector3>(); var nu = new List<Vector2>(); var keep = new List<int>();
+                var p = new Vector3[3];
                 for (int i = 0; i < tri.Length; i += 3)
-                    if (((v[tri[i]] + v[tri[i + 1]] + v[tri[i + 2]]) / 3f - eye).sqrMagnitude < Reach * Reach) { keep.Add(tri[i]); keep.Add(tri[i + 1]); keep.Add(tri[i + 2]); }
+                {
+                    if (((v[tri[i]] + v[tri[i + 1]] + v[tri[i + 2]]) / 3f - eye).sqrMagnitude >= Reach * Reach) continue;
+                    for (int k = 0; k < 3; k++) p[k] = v[tri[i + k]] + (eye - v[tri[i + k]]).normalized * Inset;
+                    var c = (p[0] + p[1] + p[2]) / 3f;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int s = tri[i + k]; var d = (eye - v[s]).normalized; var h = d + down; var o = p[k] - c;
+                        keep.Add(nv.Count); nv.Add(o.sqrMagnitude > 1e-12f ? p[k] + o.normalized * Grow : p[k]);
+                        nn.Add(h.sqrMagnitude > 1e-4f ? h.normalized : d); if (uvs) nu.Add(uv[s]);
+                    }
+                }
                 if (keep.Count == 0) return null;
-                var nv = new Vector3[v.Length]; var nn = new Vector3[v.Length];
-                for (int i = 0; i < v.Length; i++) { var d = (eye - v[i]).normalized; nv[i] = v[i] + d * Inset; nn[i] = d; }
-                var mesh = new Mesh { name = "Courier cockpit backing " + source.name, indexFormat = v.Length > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
-                mesh.vertices = nv; mesh.normals = nn; if (source.uv != null && source.uv.Length == v.Length) mesh.uv = source.uv;
-                mesh.triangles = keep.ToArray(); mesh.RecalculateBounds(); mesh.UploadMeshData(true);
+                var mesh = new Mesh { name = "Courier cockpit backing " + source.name, indexFormat = nv.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+                mesh.SetVertices(nv); mesh.SetNormals(nn); if (uvs) mesh.SetUVs(0, nu);
+                mesh.SetTriangles(keep, 0); mesh.RecalculateBounds(); mesh.UploadMeshData(true);
                 return mesh;
             }
 

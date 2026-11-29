@@ -1,4 +1,4 @@
-# JFD-28 Courier 0.2.2 [0.34.6]
+# JFD-28 Courier 0.2.3 [0.34.6]
 
 Courier-only distribution for Nuclear Option 0.34.6. **Balanced is fixed.**
 Bastion and the Performance/Detailed choices are not included. The Courier's
@@ -29,6 +29,38 @@ turret options, cargo/weapon selectors and liveries remain.
 - The whole interior (flight deck, cargo bay, structure and ramp mechanisms)
   is drawn within 250 m of the camera, from any angle: through the windows,
   an open ramp or bay, and damage openings. Dark grey cabin finish.
+
+## Changes in 0.2.3
+
+- Wider view through the windscreen. From the pilot's seat the front glazing
+  is now open up to about 17 degrees above the horizon (before, a slit of
+  about 8 degrees), with a smooth upper edge that runs down to the side
+  windows. Light flaps on the upper rails, streaks on the cabin ceiling and
+  the ejection hatch outlines no longer catch the sky. The two small camera
+  screens on the cabin ceiling were removed; the framed flank screens beside
+  the centre console remain.
+- Redesigned MFD pages in the game's own font and accessibility colours, each
+  drawn in the proportions of its screen: PRIMARY FLIGHT, NAVIGATION,
+  PROPULSION / ELEC, ESM / DEFENSE, CARGO and a flight repeater.
+- Display brightness follows the daylight: full by day, 40% at night. At
+  night a dim flood light over the panel comes on in the cockpit view.
+- The MASTER WARN and MASTER CAUTION lenses on the glareshield light up, with
+  a 1.6 s lamp test at power-on. WARN: fire, incoming missile or radar lock.
+  CAUTION: fuel below 15%, a damaged or fuel-starved engine, a fuel leak, a
+  lost part or a radar ping.
+- The rear crew screens (CARGO, AUX and the console repeaters behind the
+  pilot) are dark in flight.
+- Cockpit radial menu on "." (the game's own radial wheel): hold ".", point
+  at a wedge with the mouse and release. ADAPT camera: AUTO (follows the
+  gear), TAXI, CARGO BAY or TARGET. NAV range: 10, 25, 50 or 100 km (5, 10,
+  25 or 50 nm in imperial units) or the sensor maximum. Moving the gear sets
+  the ADAPT camera back to AUTO. The key is `[Cockpit] Radial menu key` in
+  the plugin's .cfg; `None` turns the menu off.
+- TARGET on the ADAPT screen uses the game's own target camera: the native
+  target view when a target is selected, otherwise the same camera looking
+  ahead through the nose.
+- The ADAPT bezel now reads "TAXI / CARGO / TARGET" (it read "TAXI CAM /
+  RADAR + RWR"), engraved with the lettering of the other bezels.
 
 ## Changes in 0.2.2
 
@@ -215,7 +247,7 @@ own installed game. Supply csc.exe through -CompilerPath; the compiler and the
 game DLLs are not redistributed here.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.2-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.3-Balanced.zip'
 ```
 
 The wrapper rebuilds CurrentAirframeDamage.dll with COURIER_ONLY and

@@ -1,3 +1,16 @@
+# 0.2.3 prerelease [0.34.6]
+
+- Windscreen opened from the inside up to about 17 degrees above the horizon,
+  with a smooth upper edge; cockpit rails, ceiling and hatch outlines no
+  longer catch the sky; the two ceiling camera screens removed.
+- Redesigned MFD pages (game font and accessibility colours, per-screen
+  proportions); display brightness follows the daylight; night panel flood.
+- MASTER WARN / MASTER CAUTION lenses light from the aircraft state, with a
+  lamp test at power-on. Rear crew screens dark in flight.
+- Radial menu on "." (configurable) for the ADAPT camera (AUTO, TAXI, CARGO
+  BAY, TARGET) and the NAV range. TARGET uses the game's own target camera.
+- ADAPT bezel engraved "TAXI / CARGO / TARGET".
+
 # 0.2.2 prerelease [0.34.6]
 
 - Fixed: water damage before contact. In a fast pass a few metres over the
