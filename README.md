@@ -1,4 +1,4 @@
-# JFD-28 Courier 0.2.3 [0.34.6]
+# JFD-28 Courier 0.2.4 [0.34.6]
 
 Courier-only distribution for Nuclear Option 0.34.6. **Balanced is fixed.**
 Bastion and the Performance/Detailed choices are not included. The Courier's
@@ -29,6 +29,40 @@ turret options, cargo/weapon selectors and liveries remain.
 - The whole interior (flight deck, cargo bay, structure and ramp mechanisms)
   is drawn within 250 m of the camera, from any angle: through the windows,
   an open ramp or bay, and damage openings. Dark grey cabin finish.
+
+## Changes in 0.2.4
+
+- Flying carrier: the Courier can carry one AI fighter of the FS-20 family on
+  its back, between the wings. Any FS-20 installed in the game can be chosen:
+  the game's own FS-20 Vortex and, when the FS-20 Vortex Family mod is
+  installed, its variants.
+- "Dorsal Fighter" button beside "Manage Cargo" in the loadout screen: the
+  variant, one selector per hardpoint with that fighter's own weapons, fuel
+  and livery. The weapon lists use the same order and the same availability
+  rules as the game's own selector for that fighter. The choice is saved and
+  applies to your next Courier spawn.
+- The fighter has its own weapon station, so the four CIWS turrets stay free.
+  Select it in the weapon selector and fire: above 150 m and faster than
+  320 km/h, two hydraulic lifts raise it 2.2 m and it is launched with the
+  chosen loadout, fuel and livery. A separation rail keeps it clear of the
+  Courier for the first 60 m. After that the game's AI flies it on the
+  Courier's side (skill 1, bravery 0.8). A new fighter is loaded when the
+  Courier re-arms at a friendly base.
+- The two lifts are hydraulic jacks: a lift well on the spine, a telescopic
+  ram with a painted sleeve and a chrome inner stage, two guide dampers and a
+  cross beam with rubber pads under the belly. The painted parts wear the
+  fighter's livery.
+- Loadout strip: narrower buttons, and the dorsal and ventral CIWS pairs each
+  in one selector ("Dorsal Defense", "Ventral Defense") with an F | R split
+  button (front / rear) instead of L | R.
+- The Underwing Strike Pair offers 30 weapons instead of 2: anti-ship and
+  air-to-ground missiles, anti-radiation missiles, tactical ballistic
+  missiles, bombs (guided, glide, penetrator, cluster and nuclear, where the
+  mission allows them), rocket pods, air-to-air missiles and ECM/jamming pods.
+  Old loadouts keep their choices.
+- Not tested yet: the launched fighter's behaviour in a long fight and its
+  landing, firing the new underwing weapons from the Courier, a takeoff with
+  the heaviest underwing stores, the dorsal fighter in the mission editor.
 
 ## Changes in 0.2.3
 
@@ -247,7 +281,7 @@ own installed game. Supply csc.exe through -CompilerPath; the compiler and the
 game DLLs are not redistributed here.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.3-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.4-Balanced.zip'
 ```
 
 The wrapper rebuilds CurrentAirframeDamage.dll with COURIER_ONLY and

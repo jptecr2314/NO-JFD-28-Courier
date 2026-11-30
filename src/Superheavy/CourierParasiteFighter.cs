@@ -1,0 +1,1009 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using NuclearOption.SavedMission;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Japensou.NuclearOption.CurrentDamage
+{
+    // Owner, 29/11/2026: "Agora eu quero que ele consiga servir como um porta aviões voador" — one AI fighter of the FS-20
+    // family on the back between the wings, flown only by the AI, launched from the weapon selector ("eu queria q fosse
+    // pelo seletor de armamentos msm").
+    // Rework, same day ("Como selecionar os armamentos nele, um sistema de lançamento melhor e mais convincente e um seletor
+    // melhor pra ele, tbm acho q ele n deveria evitar q desse pra posicionar torretas nele"); owner's choices: a hangar
+    // panel, weapons chosen per hardpoint, the simpler of hydraulic lift / catapult, the fighter in its own slot.
+    //
+    // Own slot. The 19 hardpoint sets are all taken (turrets 3-6 and 16, bay 17, underwing pair 18; the family's
+    // organizer rewrites every cargo set 0-2 and 7-15 in single player) and the frozen family checks the set count, so the
+    // fighter is not a set option any more: when the local player's Courier spawns with a fighter chosen in the panel, a
+    // CourierDorsalFighter weapon is registered on its own WeaponStation (WeaponManager.RegisterWeapon, the path the naval
+    // turret adapter already uses after spawn). Every turret stays selectable. The choice (variant, each hardpoint, fuel)
+    // lives in the plugin .cfg [Dorsal fighter], edited by the "Dorsal Fighter" panel beside "Manage Cargo".
+    // Placement (flight-dorsal1-20261129-204928): back nearly flat at y ~11.85 m from z -4 to +10, centre of mass z ~2.1;
+    // the fighter rides centred at z 2, .3 m above the highest skin under its footprint, on two saddles; static copy of its
+    // own model while carried; its mass on the heaviest airframe part near the mount (UnitPart.ModifyMass).
+    // Launch, hydraulic lift: the saddles extend and raise the fighter 2.2 m over 1.6 s, then the real aircraft is spawned
+    // at the raised pose, nose 4 degrees up, with the Courier's velocity plus 3 m/s up, engines on, gear up; separation
+    // rail and collision ignore as tested in flight-pfr-*-20261129 (no variant sank onto the Courier).
+    internal static class CourierParasiteFighter
+    {
+        internal const string KeyPrefix = "jp_courier_dorsal_", NativeKey = "SmallFighter1";
+        internal static readonly string[] FamilyKeys = { NativeKey, "JP_FS20_A", "JP_FS20_AHS", "JP_FS20_CTOL", "JP_FS20_CHS", "JP_FS20_T", "JP_FS20_NA" };
+        private static readonly Dictionary<string, WeaponMount> Mounts = new Dictionary<string, WeaponMount>();
+        private static GameObject templates;
+        private static BepInEx.Configuration.ConfigEntry<string> cfgAircraft, cfgWeapons;
+        private static BepInEx.Configuration.ConfigEntry<float> cfgFuel;
+
+        internal static void Install(Harmony h)
+        {
+            // dfna-20261129-230808: SpawnWeapons alone never reached the host on the probe's spawn; OnStartClient (as the
+            // ground cargo uses) is the main hook, SpawnWeapons stays as a second chance (the host is added once).
+            h.Patch(AccessTools.Method(typeof(Aircraft), "OnStartClient"),
+                postfix: new HarmonyMethod(typeof(CourierParasiteFighter), nameof(AfterStartClient)));
+            var spawnWeapons = AccessTools.Method(typeof(WeaponManager), "SpawnWeapons");
+            if (spawnWeapons != null) h.Patch(spawnWeapons, postfix: new HarmonyMethod(typeof(CourierParasiteFighter), nameof(AfterSpawnWeapons)));
+            h.Patch(AccessTools.Method(typeof(LoadoutSelector), nameof(LoadoutSelector.AssignAircraft)),
+                postfix: new HarmonyMethod(typeof(CourierParasiteFighter), nameof(AfterAssign)) { priority = Priority.Low });
+            CourierUnderwingOptions.Install(h);
+            var show = AccessTools.Method(typeof(LoadoutSelector), "ShowHardpoints");
+            if (show != null) h.Patch(show, prefix: new HarmonyMethod(typeof(CourierParasiteFighter), nameof(BeforeShowHardpoints)));
+        }
+
+        // ---- configuration (the panel's choice) ----
+        internal static bool BindConfig()
+        {
+            if (cfgAircraft != null) return true;
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("br.japensou.nuclearoption.currentdamage", out var info) || info.Instance == null) return false;
+            var c = info.Instance.Config;
+            cfgAircraft = c.Bind("Dorsal fighter", "Aircraft", "", "FS-20 carried on the Courier's back (aircraft key, empty for none). Set in the hangar with the Dorsal Fighter button.");
+            cfgWeapons = c.Bind("Dorsal fighter", "Weapons", "", "Weapon of each hardpoint set of the carried fighter (mount keys separated by '|', '-' for empty).");
+            cfgFuel = c.Bind("Dorsal fighter", "Fuel", .6f, new BepInEx.Configuration.ConfigDescription("Fuel of the carried fighter (fraction).", new BepInEx.Configuration.AcceptableValueRange<float>(.1f, 1f)));
+            cfgLivery = c.Bind("Dorsal fighter", "Livery", "", "Livery of the carried fighter (type|index|name of the game's livery key; empty for the faction default).");
+            return true;
+        }
+
+        // ---- livery (owner, 29/11/2026: "ainda está sem seletor de camuflagem") ----
+        // Same list as the native hangar selector: LoadoutSelector.GetLiveryOptions for the fighter's definition, filtered by
+        // the faction (built-in liveries, app-data and workshop skins). Saved as the key's own Save() triple.
+        private static BepInEx.Configuration.ConfigEntry<string> cfgLivery;
+
+        internal static List<(LiveryKey key, string name)> Liveries(AircraftDefinition d, string faction)
+        {
+            var list = new List<(LiveryKey, string)>();
+            if (d == null) return list;
+            try { LoadoutSelector.GetLiveryOptions(list, d, faction, true); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: liveries: " + e.Message); }
+            return list;
+        }
+
+        internal static string Encode(LiveryKey k) { k.Save(out var t, out int i, out string n); return (int)t + "|" + i + "|" + (n ?? ""); }
+
+        internal static string ChosenLiveryText => BindConfig() ? cfgLivery.Value ?? "" : "";
+
+        internal static void SaveLivery(string encoded)
+        {
+            if (!BindConfig()) return;
+            cfgLivery.Value = encoded ?? "";
+            cfgLivery.ConfigFile.Save();
+        }
+
+        // The saved livery if it is still offered to this faction, else the faction's first (what the native selector shows).
+        internal static LiveryKey ChosenLivery(AircraftDefinition d, string faction, out string name)
+        {
+            var list = Liveries(d, faction); string saved = ChosenLiveryText; name = "default";
+            foreach (var o in list) if (saved.Length > 0 && Encode(o.key) == saved) { name = o.name; return o.key; }
+            if (list.Count > 0) { name = list[0].name; return list[0].key; }
+            return default(LiveryKey);
+        }
+
+        internal static string LocalFaction()
+        {
+            try { return GameManager.GetLocalPlayer(out global::NuclearOption.Networking.Player p) && p != null && p.HQ != null && p.HQ.faction != null ? p.HQ.faction.factionName : null; }
+            catch (Exception) { return null; }
+        }
+
+        internal static string ChosenKey => BindConfig() ? cfgAircraft.Value ?? "" : "";
+        internal static float ChosenFuel => BindConfig() ? Mathf.Clamp(cfgFuel.Value, .1f, 1f) : .6f;
+        internal static string[] ChosenWeapons => BindConfig() && !string.IsNullOrEmpty(cfgWeapons.Value) ? cfgWeapons.Value.Split('|') : new string[0];
+
+        internal static void Save(string key, IList<WeaponMount> weapons, float fuel)
+        {
+            if (!BindConfig()) return;
+            cfgAircraft.Value = key ?? "";
+            cfgWeapons.Value = weapons == null ? "" : string.Join("|", weapons.Select(m => m != null ? m.jsonKey : "-"));
+            cfgFuel.Value = Mathf.Clamp(fuel, .1f, 1f);
+            cfgAircraft.ConfigFile.Save();
+        }
+
+        internal static IEnumerable<AircraftDefinition> Available()
+        {
+            foreach (var k in FamilyKeys) { var d = Definition(k); if (d != null && d.unitPrefab != null) yield return d; }
+        }
+
+        internal static AircraftDefinition Definition(string key) =>
+            Encyclopedia.Lookup != null && Encyclopedia.Lookup.TryGetValue(key ?? "", out var u) ? u as AircraftDefinition : null;
+
+        internal static HardpointSet[] Sets(AircraftDefinition d) =>
+            d?.unitPrefab != null && d.unitPrefab.GetComponent<Aircraft>() is Aircraft a && a.weaponManager != null ? a.weaponManager.hardpointSets : new HardpointSet[0];
+
+        // The fighter's loadout from the panel; options not offered by that set any more are left empty.
+        internal static Loadout ChosenLoadout(AircraftDefinition d)
+        {
+            var sets = Sets(d); var keys = ChosenWeapons; var load = new Loadout();
+            if (keys.Length == 0) return DefaultLoadout(d); // nothing chosen in the panel yet
+            for (int i = 0; i < sets.Length; i++)
+            {
+                string k = i < keys.Length ? keys[i] : "-";
+                load.weapons.Add(sets[i]?.weaponOptions?.FirstOrDefault(m => m != null && m.jsonKey == k));
+            }
+            return load;
+        }
+
+        // The FS-20s ship no StandardLoadouts (dfmenu3: count 0 for SmallFighter1 and JP_FS20_NA), so the default is built
+        // from each set's own options: a set with a single option (cannon, tail hook) takes it, else the gun, else the first
+        // air-to-air missile; sets without either stay empty.
+        internal static Loadout DefaultLoadout(AircraftDefinition d)
+        {
+            var load = new Loadout();
+            foreach (var s in Sets(d))
+            {
+                var opts = s?.weaponOptions?.Where(m => m != null).ToList() ?? new List<WeaponMount>();
+                load.weapons.Add(opts.Count == 1 ? opts[0]
+                    : opts.FirstOrDefault(m => m.jsonKey.StartsWith("gun_", StringComparison.OrdinalIgnoreCase))
+                      ?? opts.FirstOrDefault(m => m.jsonKey.StartsWith("AAM", StringComparison.OrdinalIgnoreCase)));
+            }
+            return load;
+        }
+
+        // ---- spawn: own weapon station on the local player's Courier ----
+        private static void AfterSpawnWeapons(WeaponManager __instance)
+        {
+            try { AddHost(__instance != null ? __instance.GetComponent<Aircraft>() ?? __instance.GetComponentInParent<Aircraft>() : null); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: " + e.Message); }
+        }
+
+        private static void AfterStartClient(Aircraft __instance)
+        {
+            try { AddHost(__instance); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: " + e.Message); }
+        }
+
+        private static void AddHost(Aircraft a)
+        {
+            if (a == null || !CourierMfdPages.IsCourier(a) || a.GetComponent<CourierDorsalFighterHost>() != null) return;
+            a.gameObject.AddComponent<CourierDorsalFighterHost>();
+        }
+
+        internal static WeaponMount Mount(string key)
+        {
+            if (Mounts.TryGetValue(key, out var cached)) return cached;
+            string mountKey = KeyPrefix + key.ToLowerInvariant();
+            if (Encyclopedia.WeaponLookup.TryGetValue(mountKey, out var existing) && existing != null) return Mounts[key] = existing;
+            var def = Definition(key);
+            if (def == null || def.unitPrefab == null) { Mounts[key] = null; return null; }
+            if (templates == null) { templates = new GameObject("Courier dorsal fighter templates"); templates.SetActive(false); Object.DontDestroyOnLoad(templates); templates.hideFlags = HideFlags.HideAndDontSave; }
+            var prefab = new GameObject("Courier dorsal " + key);
+            prefab.transform.SetParent(templates.transform, false);
+            prefab.AddComponent<CourierDorsalFighter>().fighterKey = key;
+
+            Sprite icon = null;
+            if (Encyclopedia.WeaponLookup.TryGetValue("jp_superheavy_ciws35", out var ciws) && ciws?.info != null) icon = ciws.info.weaponIcon;
+            var info = ScriptableObject.CreateInstance<WeaponInfo>();
+            info.name = mountKey; info.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            info.weaponName = def.unitName + " (dorsal)";
+            info.shortName = ShortName(def);
+            info.description = "AI " + def.unitName + " carried on the Courier's back. Fire to raise it on the cradle and launch it (above 150 m, faster than 320 km/h); it joins the fight on its own. Re-armed at a friendly base.";
+            info.weaponIcon = icon != null ? icon : def.mapIcon;
+            info.weaponPrefab = prefab;
+            info.fireInterval = 2f;
+            info.costPerRound = def.value;
+            info.massPerRound = 0f; // carried mass handled by CourierDorsalFighter on a heavy part
+            info.visibilityWhenFired = 1f;
+
+            var mount = ScriptableObject.CreateInstance<WeaponMount>();
+            mount.name = mountKey; mount.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            mount.prefab = prefab; mount.jsonKey = mountKey; mount.info = info;
+            mount.mountName = def.unitName + " (dorsal)";
+            mount.ammo = 1; mount.mass = 0f; mount.emptyMass = 0f; mount.emptyCost = 0f; mount.drag = 0f; mount.emptyDrag = 0f; mount.RCS = 0f; mount.emptyRCS = 0f;
+            mount.GroundSafety = true; mount.GearSafety = false; mount.dontAutomaticallyAddToEncyclopedia = true;
+            try { mount.Initialize(); } catch (Exception) { }
+            var index = Encyclopedia.i.IndexLookup;
+            ((INetworkDefinition)mount).LookupIndex = index.Count;
+            index.Add(mount);
+            Encyclopedia.i.weaponMounts.Add(mount);
+            Encyclopedia.WeaponLookup[mountKey] = mount;
+            return Mounts[key] = mount;
+        }
+
+        private static string ShortName(AircraftDefinition d)
+        {
+            string n = d.unitName ?? d.jsonKey;
+            int i = n.IndexOf(' ');
+            n = i > 0 ? n.Substring(0, i) : n;
+            return d.jsonKey == NativeKey ? "FS-20B" : n;
+        }
+
+        internal static void Report(Aircraft a, string message)
+        {
+            try { if (GameManager.IsLocalAircraft(a)) SceneSingleton<AircraftActionsReport>.i?.ReportText(message, 3f); }
+            catch (Exception) { }
+        }
+
+        // ---- hangar panel ----
+        private static void AfterAssign(LoadoutSelector __instance, Aircraft ___aircraft, Transform ___backgroundTransform, TMP_Dropdown ___liveryDropdown, List<WeaponSelector> ___weaponSelectors)
+        {
+            try { CourierDorsalFighterPanel.Build(__instance, ___aircraft, ___backgroundTransform, ___liveryDropdown); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter panel: " + e.Message); }
+            try { CourierDorsalFighterPanel.Narrow(___backgroundTransform, ___aircraft); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier loadout strip: " + e.Message); }
+            try { RelabelPairs(___aircraft, ___weaponSelectors); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier loadout strip: " + e.Message); }
+        }
+
+        // Owner, 30/11/2026: "Substitui o L/R por F/R (Front/Rear)". The native split button is made for wing pairs; on the
+        // Courier's turret pairs its letters become F (front) and R (rear).
+        private static readonly AccessTools.FieldRef<WeaponSelector, Button> SymmetryButton = AccessTools.FieldRefAccess<WeaponSelector, Button>("symmetryButton");
+        private static readonly AccessTools.FieldRef<WeaponSelector, HardpointSet> SelectorSet = AccessTools.FieldRefAccess<WeaponSelector, HardpointSet>("hardpointSet");
+
+        private static void RelabelPairs(Aircraft aircraft, List<WeaponSelector> selectors)
+        {
+            if (aircraft == null || selectors == null || !CourierMfdPages.IsCourier(aircraft)) return;
+            foreach (var s in selectors)
+            {
+                var set = s != null ? SelectorSet(s) : null;
+                if (set == null || !TurretPairs.Any(p => p.fwd == set.name || p.aft == set.name)) continue;
+                var button = SymmetryButton(s);
+                if (button == null) continue;
+                foreach (var t in button.GetComponentsInChildren<TMP_Text>(true))
+                {
+                    string before = t.text;
+                    t.text = before.Replace("L", "F").Replace("l", "f");
+                    if (before != t.text) CurrentAirframeDamagePlugin.Log.LogInfo($"Courier loadout strip: {set.name} split button '{before}' -> '{t.text}'.");
+                }
+            }
+        }
+
+        // Owner, 30/11/2026 (strip screenshot, 7 turret cards crushed by the two wide buttons): "colocar pra q dorsal AFT e
+        // FWD ficassem no mesmo seletor e Ventral AFT e FWD tbm". The game's own symmetry pairing does exactly that:
+        // ShowHardpoints links a set marked SymmetryWithPrev to the card before it; while both hold the same weapon the
+        // second card hides and the first shows SymmetryName, with the native button to split them again. Only the two
+        // flags on the forward/aft defence sets change (same set count, same options, the loadout still has both sets).
+        private static readonly (string fwd, string aft, string name)[] TurretPairs =
+        {
+            ("Dorsal Forward Defense", "Dorsal Aft Defense", "Dorsal Defense"),
+            ("Ventral Forward Defense", "Ventral Aft Defense", "Ventral Defense"),
+        };
+
+        private static void BeforeShowHardpoints(Aircraft ___aircraft)
+        {
+            try
+            {
+                if (___aircraft == null || ___aircraft.weaponManager == null || !CourierMfdPages.IsCourier(___aircraft)) return;
+                var sets = ___aircraft.weaponManager.hardpointSets;
+                foreach (var p in TurretPairs)
+                    for (int i = 1; i < sets.Length; i++)
+                        if (sets[i] != null && sets[i - 1] != null && sets[i].name == p.aft && sets[i - 1].name == p.fwd)
+                        { sets[i].SymmetryWithPrev = true; sets[i - 1].SymmetryName = p.name; }
+            }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier loadout strip: " + e.Message); }
+        }
+    }
+
+    // Waits for the Courier to belong to the local player, then registers the dorsal fighter station if one is chosen.
+    internal sealed class CourierDorsalFighterHost : MonoBehaviour
+    {
+        private IEnumerator Start()
+        {
+            var a = GetComponent<Aircraft>();
+            for (int i = 0; i < 120 && a != null; i++)
+            {
+                if (i >= 20 && GameManager.IsLocalAircraft(a)) break;
+                yield return null;
+            }
+            if (a == null || !GameManager.IsLocalAircraft(a)) { if (a != null) CurrentAirframeDamagePlugin.Log.LogInfo("Courier dorsal fighter: Courier not flown by the local player; no fighter."); yield break; }
+            string key = CourierParasiteFighter.ChosenKey;
+            if (string.IsNullOrEmpty(key)) { CurrentAirframeDamagePlugin.Log.LogInfo("Courier dorsal fighter: none chosen in the hangar panel."); yield break; }
+            var mount = CourierParasiteFighter.Mount(key);
+            if (mount == null) { CurrentAirframeDamagePlugin.Log.LogWarning($"Courier dorsal fighter: {key} is not installed; no fighter carried."); yield break; }
+            var go = Object.Instantiate(mount.prefab);
+            go.name = "Courier dorsal " + key;
+            var w = go.GetComponent<CourierDorsalFighter>();
+            try
+            {
+                if (!w.Setup(a, mount)) { Destroy(go); yield break; }
+                a.weaponManager.RegisterWeapon(w, mount, w.Point);
+                // RegisterWeapon leaves the new station's Ammo at 0 (dfna2: ammo=0/0, not Ready); the native spawn path
+                // follows it with OrganizeWeaponStations (numbers, sort, AccountAmmo, HUD), so do the same.
+                AccessTools.Method(typeof(WeaponManager), "OrganizeWeaponStations")?.Invoke(a.weaponManager, null);
+                var evt = AccessTools.Field(typeof(WeaponManager), "OnWeaponsLoaded")?.GetValue(a.weaponManager) as Action;
+                evt?.Invoke();
+                var st = a.weaponStations.FirstOrDefault(s => s.Weapons.Contains(w));
+                CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: {w.Name} on its own station #{(st != null ? st.Number.ToString() : "?")}, loadout [{string.Join(", ", w.LoadoutNames)}], fuel {CourierParasiteFighter.ChosenFuel:P0}.");
+            }
+            catch (Exception e)
+            {
+                CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: station failed: " + e);
+                if (go != null) Destroy(go);
+            }
+        }
+    }
+
+    // The weapon on the fighter's own station: holds the carried model and launches the real aircraft when fired.
+    internal sealed class CourierDorsalFighter : Weapon
+    {
+        public string fighterKey;
+        private const float MountZ = 2f, Clearance = .3f, Lift = 2.2f, LiftTime = 1.6f;
+        private AircraftDefinition definition;
+        private Aircraft carrier;
+        private GameObject model;
+        private CourierDorsalLift lifts;
+        private Vector3 modelRest;
+        private UnitPart under, massPart;
+        private Bounds bounds; // model (prefab root) space
+        private bool standalone, loaded, placed, launching;
+        private float addedMass;
+        private int launched;
+        private Loadout fighterLoad;
+        private float fighterFuel;
+        private string liveryName = "default";
+
+        internal Hardpoint Point { get; private set; }
+        internal bool Loaded => loaded && placed;
+        internal string Name => definition != null ? definition.unitName : fighterKey;
+        internal IEnumerable<string> LoadoutNames => fighterLoad == null ? new string[0] : fighterLoad.weapons.Where(m => m != null).Select(m => m.mountName);
+
+        // Builds the carried model and its own hardpoint on the part under it (runtime station; see header).
+        internal bool Setup(Aircraft aircraft, WeaponMount mount)
+        {
+            standalone = true; carrier = aircraft; info = mount.info;
+            definition = CourierParasiteFighter.Definition(fighterKey);
+            if (definition == null) return false;
+            fighterLoad = CourierParasiteFighter.ChosenLoadout(definition);
+            fighterFuel = CourierParasiteFighter.ChosenFuel;
+            if (!Build()) return false;
+            var anchor = new GameObject("Courier dorsal fighter mount").transform;
+            anchor.SetParent(under.transform, false);
+            anchor.SetPositionAndRotation(model.transform.position, model.transform.rotation);
+            Point = new Hardpoint { transform = anchor, part = under, HardpointIndex = -1, bayDoors = new BayDoor[0] };
+            AttachToHardpoint(aircraft, Point, mount);
+            ammo = 1; loaded = true; placed = true; Rearmable = true;
+            model.SetActive(true); AddMass();
+            StartCoroutine(ApplyLivery());
+            return true;
+        }
+
+        // The carried copy wears the chosen livery too (the launched aircraft gets it from SpawnAircraft). Same steps as the
+        // native LiveryBehaviour: LiveryKey.Load(aircraft) (a UniTask, driven here by reflection so the build needs no UniTask
+        // reference), then UnitPart.SetLivery's two properties, _Livery and _Glossiness, on instanced materials.
+        private readonly List<Material> liveryMats = new List<Material>();
+        private object liveryHandle;
+
+        private IEnumerator ApplyLivery()
+        {
+            var key = CourierParasiteFighter.ChosenLivery(definition, carrier != null ? carrier.NetworkHQ?.faction?.factionName : null, out liveryName);
+            object awaiter = null; System.Reflection.MethodInfo isDone = null;
+            try
+            {
+                var task = AccessTools.Method(typeof(LiveryKey), "Load").Invoke(key, new object[] { definition.unitPrefab.GetComponent<Aircraft>() });
+                awaiter = AccessTools.Method(task.GetType(), "GetAwaiter").Invoke(task, null);
+                isDone = AccessTools.PropertyGetter(awaiter.GetType(), "IsCompleted");
+            }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: livery load: " + (e.InnerException ?? e).Message); yield break; }
+            for (float t = 0f; t < 20f && !(bool)isDone.Invoke(awaiter, null); t += Time.unscaledDeltaTime) yield return null;
+            LiveryData data = null;
+            try
+            {
+                if (!(bool)isDone.Invoke(awaiter, null)) throw new TimeoutException("not loaded in 20 s");
+                var result = AccessTools.Method(awaiter.GetType(), "GetResult").Invoke(awaiter, null);
+                bool ok = (bool)result.GetType().GetField("Item1").GetValue(result);
+                liveryHandle = result.GetType().GetField("Item2").GetValue(result);
+                if (ok) data = AccessTools.Property(liveryHandle.GetType(), "Result").GetValue(liveryHandle) as LiveryData;
+            }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: livery load: " + (e.InnerException ?? e).Message); }
+            if (data == null || model == null) { CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: carried model keeps its default paint (livery '{liveryName}' not loaded)."); yield break; }
+            int painted = 0;
+            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!r.sharedMaterials.Any(m => m != null && m.HasProperty("_Livery"))) continue;
+                var mats = r.materials;
+                foreach (var m in mats)
+                {
+                    if (m == null) continue;
+                    liveryMats.Add(m);
+                    if (!m.HasProperty("_Livery")) continue;
+                    m.SetTexture("_Livery", data.Texture); m.SetFloat("_Glossiness", data.Glossiness); painted++;
+                }
+            }
+            lifts?.Paint(data.Texture, data.Glossiness);
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: carried model painted with '{liveryName}' ({painted} materials{(lifts?.FighterPaint != null ? ", lifts too" : "")}).");
+        }
+
+        private void ReleaseLivery()
+        {
+            foreach (var m in liveryMats) if (m != null) Destroy(m);
+            liveryMats.Clear();
+            if (liveryHandle == null) return;
+            try
+            {
+                var addressables = AccessTools.TypeByName("UnityEngine.AddressableAssets.Addressables");
+                var release = addressables?.GetMethods().FirstOrDefault(x => x.Name == "Release" && x.IsGenericMethodDefinition && x.GetParameters().Length == 1
+                                                                            && x.GetParameters()[0].ParameterType.IsGenericType);
+                release?.MakeGenericMethod(typeof(LiveryData)).Invoke(null, new[] { liveryHandle });
+            }
+            catch (Exception) { }
+            liveryHandle = null;
+        }
+
+        public override void AttachToHardpoint(Aircraft aircraft, Hardpoint hardpoint, WeaponMount weaponMount)
+        {
+            base.AttachToHardpoint(aircraft, hardpoint, weaponMount);
+            if (weaponMount != null) info = weaponMount.info;
+            // A loadout saved while the fighter was an option of "Dorsal Forward Defense" (first version) spawns it on that
+            // set: keep it inert there; the panel's own station is the only one that carries a fighter.
+            if (!standalone) { ammo = 0; loaded = false; }
+        }
+
+        private bool Build()
+        {
+            if (!BuildModel()) return false;
+            var root = carrier.transform;
+            var mine = new HashSet<Collider>();
+            foreach (var p in carrier.partLookup) if (p != null) foreach (var c in p.GetComponentsInChildren<Collider>(true)) mine.Add(c);
+            float top = float.MinValue, best = float.MaxValue;
+            for (float x = bounds.min.x; x <= bounds.max.x + .01f; x += 1f)
+                for (float z = bounds.min.z; z <= bounds.max.z + .01f; z += 1f)
+                {
+                    var o = root.TransformPoint(new Vector3(x, 40f, MountZ + z));
+                    foreach (var h in Physics.RaycastAll(o, -root.up, 80f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        if (!mine.Contains(h.collider)) continue;
+                        top = Mathf.Max(top, root.InverseTransformPoint(h.point).y);
+                        if (Mathf.Abs(x) < .6f && Mathf.Abs(z) < .6f && h.distance < best) { best = h.distance; under = h.collider.GetComponentInParent<UnitPart>(); }
+                    }
+                }
+            if (top == float.MinValue || under == null) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: back not found; no fighter."); Destroy(model); return false; }
+            var local = new Vector3(0f, top + Clearance - bounds.min.y, MountZ);
+            model.transform.SetParent(under.transform, true);
+            model.transform.SetPositionAndRotation(root.TransformPoint(local), root.rotation);
+            modelRest = model.transform.localPosition;
+            BuildCradle(top, local);
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: {definition.unitName} on the back at {local.ToString("F2")} (skin top {top:F2}, part {under.name}).");
+            return true;
+        }
+
+        private bool BuildModel()
+        {
+            var prefab = definition.unitPrefab.transform;
+            var lodOnly = new HashSet<Renderer>();
+            foreach (var lg in definition.unitPrefab.GetComponentsInChildren<LODGroup>(true))
+            {
+                var lods = lg.GetLODs(); var first = new HashSet<Renderer>();
+                if (lods.Length > 0) foreach (var r in lods[0].renderers) if (r != null) first.Add(r);
+                for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null && !first.Contains(r)) lodOnly.Add(r);
+            }
+            model = new GameObject("Courier dorsal " + definition.jsonKey);
+            model.SetActive(false);
+            var inv = prefab.worldToLocalMatrix; bool any = false;
+            foreach (var r in definition.unitPrefab.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!r.enabled || lodOnly.Contains(r) || !Active(r.transform, prefab) || Skip(r, prefab)) continue;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                var m = inv * r.transform.localToWorldMatrix;
+                var go = new GameObject(r.name);
+                go.transform.SetParent(model.transform, false);
+                go.transform.localPosition = m.GetColumn(3); go.transform.localRotation = m.rotation; go.transform.localScale = m.lossyScale;
+                go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = r.sharedMaterials; mr.shadowCastingMode = ShadowCastingMode.On; mr.receiveShadows = true;
+                var b = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                    if (!any) { bounds = new Bounds(c, Vector3.zero); any = true; } else bounds.Encapsulate(c);
+                }
+            }
+            if (!any) { Destroy(model); model = null; CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: no visible model in " + definition.jsonKey + "."); return false; }
+            return true;
+        }
+
+        private static bool Active(Transform t, Transform root)
+        {
+            for (; t != null; t = t.parent) { if (!t.gameObject.activeSelf) return false; if (t == root) return true; }
+            return true;
+        }
+
+        // Gear, runway lights, the pilot, afterburner and nozzle glow, debug arrows and the collision-LOD meshes.
+        private static bool Skip(Renderer r, Transform root)
+        {
+            for (var t = r.transform; t != null && t != root; t = t.parent)
+            {
+                string n = t.name.ToLowerInvariant();
+                if (n.StartsWith("gear_") || n.StartsWith("gearhinge") || n.Contains("wheel") || n.Contains("chock") || n.Contains("gearlight")
+                    || n.Contains("sprung") || n.Contains("bumpstop") || n.Contains("pilot") || n.Contains("debug")) return true;
+            }
+            foreach (var mat in r.sharedMaterials)
+            {
+                if (mat == null) continue;
+                string n = mat.name.ToLowerInvariant();
+                if (n == "lod" || n.Contains("afterburner") || n.Contains("glow") || n.Contains("debug")) return true;
+            }
+            return false;
+        }
+
+        // Two hydraulic lifts between the spine and the fighter's belly (CourierDorsalLift: fairing, telescopic ram, guides,
+        // beam and pads, painted in the fighter's livery; owner 30/11/2026).
+        private void BuildCradle(float top, Vector3 local)
+        {
+            lifts = CourierDorsalLift.Build(carrier, under, model, new[] { local.z - 2.5f, local.z + 3.5f }, top, local.y + bounds.min.y, local + bounds.center, definition.unitName);
+        }
+
+        // Raise (t 0..1) the model and the lifts with it; lift is along the Courier's up axis.
+        private void SetLift(float t)
+        {
+            if (under == null || carrier == null) return;
+            float d = Lift * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+            var upLocal = under.transform.InverseTransformDirection(carrier.transform.up);
+            float s = under.transform.lossyScale.y > 0f ? 1f / under.transform.lossyScale.y : 1f;
+            if (model != null) model.transform.localPosition = modelRest + upLocal * d * s;
+            lifts?.SetLift(d);
+        }
+
+        private float FighterMass()
+        {
+            float m = definition.mass > 1000f ? definition.mass : 0f;
+            if (m <= 0f) foreach (var p in definition.unitPrefab.GetComponentsInChildren<UnitPart>(true)) m += p.mass;
+            if (fighterLoad != null) foreach (var w in fighterLoad.weapons) if (w != null) m += w.mass;
+            return Mathf.Clamp(m * (1f + .35f * fighterFuel), 3000f, 35000f);
+        }
+
+        private void AddMass()
+        {
+            if (carrier == null || addedMass > 0f || model == null) return;
+            massPart = null; float best = 0f; var at = model.transform.position;
+            foreach (var p in carrier.partLookup)
+            {
+                if (p == null || p.IsDetached() || p.rb == null || (p.rb.worldCenterOfMass - at).sqrMagnitude > 144f) continue;
+                if (p.rb.mass > best) { best = p.rb.mass; massPart = p; }
+            }
+            addedMass = FighterMass();
+            if (massPart != null) massPart.ModifyMass(addedMass); else addedMass = 0f;
+        }
+
+        private void RemoveMass()
+        {
+            if (massPart != null && addedMass > 0f && !massPart.IsDetached()) massPart.ModifyMass(-addedMass);
+            addedMass = 0f; massPart = null;
+        }
+
+        public override int GetAmmoLoaded() => loaded ? 1 : 0;
+        public override int GetAmmoTotal() => loaded ? 1 : 0;
+        public override int GetFullAmmo() => standalone ? 1 : 0;
+        public override float GetMass() => 0f;
+
+        public override void Fire(Unit owner, Unit target, Vector3 inheritedVelocity, WeaponStation weaponStation, GlobalPosition aimpoint)
+        {
+            if (!loaded || launching || carrier == null || !standalone) return;
+            if (!placed || model == null) { CourierParasiteFighter.Report(carrier, "Dorsal fighter not ready."); return; }
+            if (under != null && under.IsDetached()) { CourierParasiteFighter.Report(carrier, "Dorsal fighter lost with its mount."); return; }
+            if (!carrier.IsServer) { CourierParasiteFighter.Report(carrier, "Fighter launch needs the host."); return; }
+            float speed = carrier.rb != null ? carrier.rb.velocity.magnitude : 0f;
+            if (carrier.radarAlt < 150f) { CourierParasiteFighter.Report(carrier, "Fighter launch: climb above 150 m."); return; }
+            if (speed < 90f) { CourierParasiteFighter.Report(carrier, "Fighter launch: fly faster than 320 km/h."); return; }
+            this.weaponStation = weaponStation; lastFired = Time.timeSinceLevelLoad;
+            StartCoroutine(LiftAndLaunch());
+        }
+
+        private IEnumerator LiftAndLaunch()
+        {
+            launching = true;
+            CourierParasiteFighter.Report(carrier, definition.unitName + ": cradle raising.");
+            for (float t = 0f; t < LiftTime && carrier != null && model != null; t += Time.deltaTime) { SetLift(t / LiftTime); yield return null; }
+            SetLift(1f);
+            if (carrier == null || model == null || (under != null && under.IsDetached())) { launching = false; yield break; }
+            Aircraft fighter;
+            try
+            {
+                var spawner = Object.FindObjectOfType<Spawner>();
+                if (spawner == null) throw new InvalidOperationException("no spawner");
+                var at = model.transform.position;
+                var rot = Quaternion.AngleAxis(-4f, carrier.transform.right) * model.transform.rotation;
+                var velocity = (carrier.rb != null ? carrier.rb.GetPointVelocity(at) : Vector3.zero) + carrier.transform.up * 3f;
+                // (player, prefab, loadout, fuelLevel, livery, position, rotation, velocity, hangar, HQ, name, skill, bravery);
+                // dfna3 showed fuel 1.00: the fuel had been passed as bravery.
+                var fighterLoadout = FighterLoadout(out float fuel);
+                var livery = CourierParasiteFighter.ChosenLivery(definition, carrier.NetworkHQ?.faction?.factionName, out liveryName);
+                fighter = spawner.SpawnAircraft(null, definition.unitPrefab, fighterLoadout, fuel, livery, at.ToGlobalPosition(), rot, velocity, null,
+                    carrier.NetworkHQ, "Courier dorsal " + definition.unitName + " " + (++launched), 1f, .8f);
+                if (fighter == null) throw new InvalidOperationException("spawn returned null");
+            }
+            catch (Exception e)
+            {
+                CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: launch failed: " + e.Message);
+                CourierParasiteFighter.Report(carrier, "Fighter launch failed.");
+                SetLift(0f); launching = false; yield break;
+            }
+            loaded = false; ammo = 0;
+            try { weaponStation?.UpdateLastFired(1); } catch (Exception) { }
+            model.SetActive(false); RemoveMass();
+            try { fighter.SetGear(LandingGear.GearState.LockedRetracted); } catch (Exception) { }
+            float speed = carrier.rb != null ? carrier.rb.velocity.magnitude : 0f;
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: launched {definition.unitName} at {carrier.radarAlt:F0} m, {speed * 3.6f:F0} km/h, loadout [{string.Join(", ", LoadoutNames)}], livery '{liveryName}'.");
+            CourierParasiteFighter.Report(carrier, definition.unitName + " launched.");
+            StartCoroutine(Lower());
+            yield return Separate(fighter);
+            launching = false;
+        }
+
+        private IEnumerator Lower()
+        {
+            yield return new WaitForSeconds(1f);
+            for (float t = 0f; t < 2f; t += Time.deltaTime) { SetLift(1f - t / 2f); yield return null; }
+            SetLift(0f);
+        }
+
+        // Separation rail (flight-pfv-*-20261129: A and NA pushed the nose down at once and, collisions ignored, flew
+        // through the wing root and forward fuselage): within 60 m the fighter may not sink, relative to the Courier, below
+        // 4 m above where it left; there it keeps at least 2 m/s upward relative velocity.
+        private IEnumerator Separate(Aircraft fighter)
+        {
+            var ours = new List<Collider>(); var theirs = new List<Collider>();
+            foreach (var p in carrier.partLookup) if (p != null) ours.AddRange(p.GetComponentsInChildren<Collider>(true));
+            theirs.AddRange(fighter.GetComponentsInChildren<Collider>(true));
+            foreach (var p in fighter.partLookup) if (p != null) theirs.AddRange(p.GetComponentsInChildren<Collider>(true));
+            Ignore(ours, theirs, true);
+            yield return null;
+            try { if (fighter != null && !fighter.Ignition) fighter.CmdToggleIgnition(); } catch (Exception) { }
+            var bodies = new List<Rigidbody>();
+            if (fighter != null && fighter.rb != null) bodies.Add(fighter.rb);
+            if (fighter != null) foreach (var p in fighter.partLookup) if (p != null && p.rb != null && !bodies.Contains(p.rb)) bodies.Add(p.rb);
+            var ct = carrier.transform;
+            float floor = fighter != null ? ct.InverseTransformPoint(fighter.transform.position).y + 4f : 0f, t0 = Time.time;
+            int railed = 0;
+            while (fighter != null && carrier != null && Time.time - t0 < 20f && (Time.time - t0 < 3f || Vector3.Distance(fighter.transform.position, ct.position) < 60f))
+            {
+                yield return new WaitForFixedUpdate();
+                if (fighter == null || carrier == null || fighter.rb == null || carrier.rb == null) break;
+                var pos = fighter.transform.position; var rel = ct.InverseTransformPoint(pos);
+                if (rel.y >= floor || new Vector2(rel.x, rel.z).magnitude > 60f) continue;
+                float vy = Vector3.Dot(fighter.rb.velocity - carrier.rb.GetPointVelocity(pos), ct.up);
+                if (vy >= 2f) continue;
+                var dv = ct.up * (2f - vy);
+                foreach (var b in bodies) if (b != null) b.AddForce(dv, ForceMode.VelocityChange);
+                railed++;
+            }
+            if (fighter != null && carrier != null) Ignore(ours, theirs, false);
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: separation done in {Time.time - t0:F1} s, rail steps {railed}.");
+        }
+
+        private static void Ignore(List<Collider> a, List<Collider> b, bool ignore)
+        {
+            foreach (var x in a) if (x != null) foreach (var y in b) if (y != null) Physics.IgnoreCollision(x, y, ignore);
+        }
+
+        // The panel's loadout as chosen (an all-empty choice flies unarmed, as picked).
+        private Loadout FighterLoadout(out float fuel)
+        {
+            fuel = fighterFuel;
+            return fighterLoad ?? CourierParasiteFighter.DefaultLoadout(definition);
+        }
+
+        public override void Rearm(int amount, WeaponStation weaponStation)
+        {
+            if (loaded || !standalone) return;
+            this.weaponStation = weaponStation;
+            loaded = true; ammo = 1;
+            if (placed && model != null) { SetLift(0f); model.SetActive(true); AddMass(); }
+            ReportReloading(false);
+            if (carrier != null) CourierParasiteFighter.Report(carrier, Name + " re-armed on the back.");
+        }
+
+        private void OnDestroy()
+        {
+            RemoveMass();
+            ReleaseLivery();
+            if (model != null) Destroy(model);
+            lifts?.Destroy();
+            if (Point?.transform != null) Destroy(Point.transform.gameObject);
+        }
+    }
+
+    // "Dorsal Fighter" button beside "Manage Cargo" in the Courier's loadout strip: variant, one dropdown per hardpoint set
+    // of that FS-20 (its native options) and fuel. Saved in the .cfg; applies to the local player's next Courier spawn.
+    internal static class CourierDorsalFighterPanel
+    {
+        private const string RowName = "CourierDorsalFighter";
+        private static readonly Color PanelColor = new Color(.025f, .045f, .038f, .97f), Control = new Color(.11f, .20f, .15f, 1f), Text = new Color(.67f, .94f, .72f, 1f);
+        private static readonly float[] FuelSteps = { .25f, .5f, .6f, .75f, 1f };
+
+        internal static void Build(LoadoutSelector selector, Aircraft preview, Transform strip, TMP_Dropdown style)
+        {
+            if (strip == null) return;
+            var previous = strip.Find(RowName);
+            if (previous != null) { previous.gameObject.SetActive(false); previous.name = RowName + " (closing)"; Object.Destroy(previous.gameObject); }
+            if (GameManager.gameState != GameState.SinglePlayer || preview == null || !CourierMfdPages.IsCourier(preview) || style == null) return;
+            if (!CourierParasiteFighter.BindConfig() || !CourierParasiteFighter.Available().Any()) return;
+            var row = At(RowName, strip, 0f, 0f, 180f, 80f);
+            var organizer = strip.Find("CourierCargoOrganizer");
+            row.SetSiblingIndex(organizer != null ? organizer.GetSiblingIndex() + 1 : 0);
+            var sizing = row.gameObject.AddComponent<LayoutElement>(); sizing.minWidth = ButtonWidth; sizing.preferredWidth = ButtonWidth; sizing.flexibleWidth = 0f;
+            var open = MakeButton(Rect("DorsalFighterButton", row, Vector2.zero, Vector2.one, new Vector2(4f, 14f), new Vector2(-4f, -14f)), style.captionText, "Dorsal Fighter");
+            var panel = Rect("DorsalFighterPanel", row, Vector2.up, Vector2.up, new Vector2(0f, 8f), new Vector2(560f, 610f));
+            var ui = new Panel(panel, style, AccessTools.Field(typeof(LoadoutSelector), "airbase")?.GetValue(selector) as Airbase,
+                AccessTools.Field(typeof(LoadoutSelector), "hq")?.GetValue(selector) as FactionHQ);
+            open.onClick.AddListener(() => { bool show = !panel.gameObject.activeSelf; panel.gameObject.SetActive(show); if (show) ui.Load(); });
+            ApplyStyle(panel, style);
+            panel.gameObject.SetActive(false);
+        }
+
+        // The two strip buttons (the family's "Manage Cargo" row and ours) take a fixed, narrower width instead of a flexible
+        // share (they had min 140 and flex 3 like the cards, so each took ~232 px and the cards ~102); the turret cards get
+        // the rest. Runtime layout values only; the family DLL is not changed.
+        internal static void Narrow(Transform strip, Aircraft preview)
+        {
+            if (strip == null) return;
+            // dfstrip: the strip's HorizontalLayoutGroup force-expands every child, so flex 0 still left the buttons at
+            // ~199 px. Off while the Courier is shown, the original value back for any other aircraft (same selector object).
+            var group = strip.GetComponent<HorizontalLayoutGroup>();
+            bool courier = preview != null && CourierMfdPages.IsCourier(preview);
+            if (group != null)
+            {
+                if (!forceExpandSaved) { forceExpandOriginal = group.childForceExpandWidth; forceExpandSaved = true; }
+                group.childForceExpandWidth = courier ? false : forceExpandOriginal;
+            }
+            if (!courier) return;
+            foreach (var name in new[] { "CourierCargoOrganizer", RowName })
+            {
+                var row = strip.Find(name);
+                if (row == null) continue;
+                var le = row.GetComponent<LayoutElement>() ?? row.gameObject.AddComponent<LayoutElement>();
+                le.minWidth = ButtonWidth; le.preferredWidth = ButtonWidth; le.flexibleWidth = 0f;
+                foreach (var b in row.GetComponentsInChildren<Button>(true))
+                {
+                    if (b.transform.parent != row) continue; // the row's own button, not the ones inside its panel
+                    foreach (var t in b.GetComponentsInChildren<TMP_Text>(true)) t.fontSize = 17f;
+                }
+            }
+        }
+
+        private const float ButtonWidth = 150f;
+        private static bool forceExpandSaved, forceExpandOriginal;
+
+        private sealed class Panel
+        {
+            private readonly RectTransform panel, list;
+            private const float ListH = 298f;
+            private readonly TMP_Dropdown style, variant, fuel, livery;
+            private readonly TMP_Text summary;
+            private readonly List<LiveryKey> liveryKeys = new List<LiveryKey>();
+            private readonly List<AircraftDefinition> defs;
+            private readonly List<TMP_Dropdown> stations = new List<TMP_Dropdown>();
+            private readonly List<List<WeaponMount>> stationOptions = new List<List<WeaponMount>>();
+            private bool loading;
+
+            private readonly Airbase airbase;
+            private readonly FactionHQ hq;
+
+            internal Panel(RectTransform panel, TMP_Dropdown style, Airbase airbase, FactionHQ hq)
+            {
+                this.panel = panel; this.style = style; this.airbase = airbase; this.hq = hq;
+                defs = CourierParasiteFighter.Available().ToList();
+                Fill(panel, PanelColor).raycastTarget = true;
+                Label(At("Title", panel, 16f, 562f, 470f, 32f), "Dorsal Fighter", 27f, TextAlignmentOptions.MidlineLeft);
+                var close = MakeButton(At("Close", panel, 506f, 563f, 38f, 30f), style.captionText, "×");
+                close.onClick.AddListener(() => panel.gameObject.SetActive(false));
+                Label(At("VariantLabel", panel, 16f, 518f, 130f, 34f), "Fighter", 19f, TextAlignmentOptions.MidlineLeft);
+                variant = Dropdown("Variant", panel, 150f, 518f, 394f, 34f);
+                variant.options = new List<TMP_Dropdown.OptionData> { new TMP_Dropdown.OptionData("None (no fighter)") };
+                variant.options.AddRange(defs.Select(d => new TMP_Dropdown.OptionData(d.unitName)));
+                // a new variant also takes its first livery (built-in livery keys are indexes, not portable between variants)
+                variant.onValueChanged.AddListener(_ => { if (!loading) { CourierParasiteFighter.SaveLivery(""); BuildStations(null); Store(); StoreLivery(); } });
+                Label(At("FuelLabel", panel, 16f, 476f, 130f, 34f), "Fuel", 19f, TextAlignmentOptions.MidlineLeft);
+                fuel = Dropdown("Fuel", panel, 150f, 476f, 394f, 34f);
+                fuel.options = FuelSteps.Select(f => new TMP_Dropdown.OptionData(f.ToString("P0"))).ToList();
+                fuel.onValueChanged.AddListener(_ => { if (!loading) Store(); });
+                Label(At("LiveryLabel", panel, 16f, 434f, 130f, 34f), "Livery", 19f, TextAlignmentOptions.MidlineLeft);
+                livery = Dropdown("Livery", panel, 150f, 434f, 394f, 34f);
+                livery.onValueChanged.AddListener(_ => { if (!loading) StoreLivery(); });
+                Label(At("WeaponsLabel", panel, 16f, 398f, 528f, 28f), "Weapons (each hardpoint)", 19f, TextAlignmentOptions.MidlineLeft);
+                list = At("Stations", panel, 16f, 96f, 528f, ListH);
+                summary = Label(At("Summary", panel, 16f, 12f, 528f, 80f), "", 16f, TextAlignmentOptions.TopLeft);
+            }
+
+            internal void Load()
+            {
+                loading = true;
+                try
+                {
+                    string key = CourierParasiteFighter.ChosenKey;
+                    int v = defs.FindIndex(d => d.jsonKey == key);
+                    variant.SetValueWithoutNotify(v + 1); variant.RefreshShownValue();
+                    float f = CourierParasiteFighter.ChosenFuel; int fi = 0;
+                    for (int i = 0; i < FuelSteps.Length; i++) if (Mathf.Abs(FuelSteps[i] - f) < Mathf.Abs(FuelSteps[fi] - f)) fi = i;
+                    fuel.SetValueWithoutNotify(fi); fuel.RefreshShownValue();
+                    BuildStations(CourierParasiteFighter.ChosenWeapons);
+                }
+                finally { loading = false; }
+                Summarize();
+            }
+
+            private AircraftDefinition Current => variant.value > 0 && variant.value <= defs.Count ? defs[variant.value - 1] : null;
+
+            // The liveries the native selector would offer this fighter for the player's faction; the saved one is selected
+            // when still offered, else the first (the faction default, as at launch).
+            private void BuildLiveries()
+            {
+                liveryKeys.Clear();
+                var d = Current;
+                var opts = CourierParasiteFighter.Liveries(d, CourierParasiteFighter.LocalFaction());
+                livery.options = opts.Select(o => new TMP_Dropdown.OptionData(o.name)).ToList();
+                liveryKeys.AddRange(opts.Select(o => o.key));
+                if (livery.options.Count == 0) livery.options.Add(new TMP_Dropdown.OptionData(d == null ? "-" : "Default"));
+                string saved = CourierParasiteFighter.ChosenLiveryText;
+                int sel = Math.Max(0, liveryKeys.FindIndex(k => CourierParasiteFighter.Encode(k) == saved));
+                livery.SetValueWithoutNotify(sel); livery.RefreshShownValue();
+                livery.interactable = liveryKeys.Count > 1;
+            }
+
+            private void StoreLivery()
+            {
+                if (livery.value >= 0 && livery.value < liveryKeys.Count) CourierParasiteFighter.SaveLivery(CourierParasiteFighter.Encode(liveryKeys[livery.value]));
+                Summarize();
+            }
+
+            private void BuildStations(string[] keys)
+            {
+                foreach (Transform c in list) Object.Destroy(c.gameObject);
+                stations.Clear(); stationOptions.Clear();
+                bool wasLoading = loading; loading = true;
+                try { BuildLiveries(); } finally { loading = wasLoading; }
+                var d = Current; if (d == null) { Summarize(); return; }
+                var sets = CourierParasiteFighter.Sets(d);
+                bool fresh = keys == null;
+                if (fresh)
+                {
+                    // A new variant starts from the air-to-air default (gun and missiles).
+                    keys = CourierParasiteFighter.DefaultLoadout(d).weapons.Select(m => m != null ? m.jsonKey : "-").ToArray();
+                }
+                float rowH = Mathf.Min(34f, ListH / Mathf.Max(1, sets.Length));
+                for (int i = 0; i < sets.Length; i++)
+                {
+                    var set = sets[i];
+                    var options = new List<WeaponMount> { null };
+                    if (set?.weaponOptions != null) options.AddRange(NativeOrder(set));
+                    float y = ListH - (i + 1) * rowH;
+                    Label(At("Set" + i, list, 0f, y, 200f, rowH - 2f), set?.name ?? ("Hardpoint " + (i + 1)), rowH < 30f ? 14f : 16f, TextAlignmentOptions.MidlineLeft);
+                    var dd = Dropdown("Station" + i, list, 204f, y, 324f, rowH - 2f);
+                    dd.options = options.Select(m => new TMP_Dropdown.OptionData(m == null ? "Empty" : m.mountName)).ToList();
+                    string k = i < keys.Length ? keys[i] : "-";
+                    int sel = Math.Max(0, options.FindIndex(m => m != null && m.jsonKey == k));
+                    dd.SetValueWithoutNotify(sel); dd.RefreshShownValue();
+                    dd.onValueChanged.AddListener(_ => { if (!loading) Store(); });
+                    if (set?.weaponOptions == null || set.weaponOptions.Count(m => m != null) == 0) dd.interactable = false;
+                    stations.Add(dd); stationOptions.Add(options);
+                }
+                ApplyStyle(list, style);
+                if (fresh && !loading) Store(); else Summarize();
+            }
+
+            // Owner, 30/11/2026: the fighter's hardpoint lists must read like the game's own selector for that FS-20. Same as
+            // WeaponSelector.PopulateOptions (Cecil): WeaponChecker.GetAvailableWeaponsNonAlloc (faction, airbase and nuclear
+            // rules; local player and airbase only outside gameState 3), then List.Sort by mountName.CompareTo; "Empty" first.
+            private List<WeaponMount> NativeOrder(HardpointSet set)
+            {
+                var list = new List<WeaponMount>();
+                try
+                {
+                    global::NuclearOption.Networking.Player player = null; Airbase at = airbase;
+                    if ((int)GameManager.gameState == 3) at = null; else GameManager.GetLocalPlayer(out player);
+                    WeaponChecker.GetAvailableWeaponsNonAlloc(player, set, at, hq, false, list);
+                }
+                catch (Exception e)
+                {
+                    CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter panel: availability: " + e.Message);
+                    list.Clear(); list.AddRange(set.weaponOptions.Where(m => m != null));
+                }
+                list.RemoveAll(m => m == null);
+                list.Sort((a, b) => a.mountName.CompareTo(b.mountName));
+                return list;
+            }
+
+            private List<WeaponMount> Chosen() => stations.Select((dd, i) => dd.value < stationOptions[i].Count ? stationOptions[i][dd.value] : null).ToList();
+
+            private void Store()
+            {
+                var d = Current;
+                CourierParasiteFighter.Save(d?.jsonKey ?? "", d == null ? null : Chosen(), FuelSteps[Mathf.Clamp(fuel.value, 0, FuelSteps.Length - 1)]);
+                Summarize();
+            }
+
+            private void Summarize()
+            {
+                var d = Current;
+                if (d == null) { summary.text = "No fighter carried. Every turret stays available either way."; return; }
+                var w = Chosen().Where(m => m != null).ToList();
+                float mass = (d.mass > 1000f ? d.mass : 0f) + w.Sum(m => m.mass);
+                string camo = livery.value >= 0 && livery.value < livery.options.Count ? livery.options[livery.value].text : "default";
+                summary.text = $"{d.unitName} ({camo}): {w.Count} store(s), about {mass / 1000f:F1} t plus fuel. Own weapon station, launched from the weapon selector " +
+                               "(above 150 m, faster than 320 km/h). Applies the next time your Courier spawns.";
+            }
+
+            private TMP_Dropdown Dropdown(string name, Transform parent, float x, float y, float w, float h)
+            {
+                var dd = Object.Instantiate(style, parent, false);
+                dd.name = name;
+                foreach (Transform child in dd.transform) if (child.name == "Dropdown List") { child.gameObject.SetActive(false); Object.Destroy(child.gameObject); }
+                dd.onValueChanged = new TMP_Dropdown.DropdownEvent();
+                dd.navigation = Navigation.defaultNavigation;
+                dd.interactable = true;
+                Place((RectTransform)dd.transform, Vector2.zero, Vector2.zero, new Vector2(x, y), new Vector2(x + w, y + h));
+                dd.gameObject.SetActive(true);
+                return dd;
+            }
+
+            private TMP_Text Label(RectTransform rect, string text, float size, TextAlignmentOptions align) => CourierDorsalFighterPanel.Label(rect, style.captionText, text, size, align);
+        }
+
+        private static void ApplyStyle(Transform root, TMP_Dropdown native)
+        {
+            var caption = native.captionText; var art = native.targetGraphic as Image;
+            foreach (var text in root.GetComponentsInChildren<TMP_Text>(true)) if (caption != null) { text.font = caption.font; text.fontSharedMaterial = caption.fontSharedMaterial; }
+            foreach (var selectable in root.GetComponentsInChildren<Selectable>(true))
+            {
+                if (selectable is TMP_Dropdown) continue;
+                selectable.colors = native.colors; selectable.transition = native.transition;
+                if (selectable.targetGraphic is Image image && art != null && art.sprite != null) { image.sprite = art.sprite; image.type = Image.Type.Sliced; }
+            }
+            var panel = root.GetComponent<Image>();
+            if (panel != null && root.GetComponent<RectTransform>()?.name == "DorsalFighterPanel")
+            {
+                panel.color = PanelColor;
+                var border = root.GetComponent<Outline>() ?? root.gameObject.AddComponent<Outline>();
+                border.effectColor = new Color(.45f, .69f, .49f, .65f); border.effectDistance = new Vector2(1f, -1f); border.useGraphicAlpha = true;
+            }
+        }
+
+        private static Button MakeButton(RectTransform rect, TMP_Text style, string caption)
+        {
+            var button = rect.gameObject.AddComponent<Button>();
+            var graphic = Fill(rect, Control); graphic.raycastTarget = true; button.targetGraphic = graphic;
+            Label(Rect("Label", rect, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), style, caption, 19f, TextAlignmentOptions.Midline);
+            return button;
+        }
+
+        private static TMP_Text Label(RectTransform rect, TMP_Text style, string text, float size, TextAlignmentOptions alignment)
+        {
+            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (style != null) { label.font = style.font; label.fontSharedMaterial = style.fontSharedMaterial; }
+            label.text = text; label.fontSize = size; label.alignment = alignment; label.color = Text; label.raycastTarget = false;
+            label.enableWordWrapping = true; label.overflowMode = TextOverflowModes.Ellipsis;
+            return label;
+        }
+
+        private static RectTransform At(string name, Transform parent, float x, float y, float w, float h) =>
+            Rect(name, parent, Vector2.zero, Vector2.zero, new Vector2(x, y), new Vector2(x + w, y + h));
+
+        private static RectTransform Rect(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+        {
+            var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rect.gameObject.layer = parent.gameObject.layer;
+            rect.SetParent(parent, false);
+            Place(rect, aMin, aMax, oMin, oMax);
+            return rect;
+        }
+
+        private static void Place(RectTransform rect, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+        { rect.anchorMin = aMin; rect.anchorMax = aMax; rect.offsetMin = oMin; rect.offsetMax = oMax; }
+
+        private static Image Fill(RectTransform rect, Color color)
+        {
+            var image = rect.gameObject.AddComponent<Image>(); image.color = color; image.raycastTarget = false; return image;
+        }
+    }
+}

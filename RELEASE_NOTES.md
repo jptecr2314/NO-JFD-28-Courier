@@ -1,3 +1,16 @@
+# 0.2.4 prerelease [0.34.6]
+
+- Flying carrier: one AI FS-20 on the Courier's back, chosen in the new
+  "Dorsal Fighter" panel (variant, weapons per hardpoint in the game's own
+  order, fuel, livery), on its own weapon station. Fire above 150 m and
+  320 km/h: two hydraulic lifts raise it and it launches and joins the fight
+  under the game's AI. Reloaded when the Courier re-arms at a friendly base.
+- Hydraulic lifts with a lift well, telescopic ram, guide dampers, cross beam
+  and pads; painted parts wear the fighter's livery.
+- Loadout strip: narrower buttons; dorsal and ventral CIWS pairs each in one
+  selector with an F | R split.
+- Underwing Strike Pair: 30 weapons instead of 2.
+
 # 0.2.3 prerelease [0.34.6]
 
 - Windscreen opened from the inside up to about 17 degrees above the horizon,

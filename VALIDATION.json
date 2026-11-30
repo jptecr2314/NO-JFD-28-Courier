@@ -1,7 +1,7 @@
 {
   "aircraft": "JFD-28 Courier",
   "quality": "Balanced",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "gameVersion": "0.34.6",
   "files": [
     {
@@ -17,7 +17,7 @@
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
       "name": "CurrentAirframeDamage.dll",
-      "sha256": "0F0100717BDAD9A9F92188CBF044249C8860ADFC39C9718CEDE55A2327A22192"
+      "sha256": "4423020EBE9F2A52E173F3D1EE44E672531FFB0689D668368F1C8186C6EF3FC4"
     },
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
@@ -33,7 +33,7 @@
   "retroKitVersion": "0.4.1",
   "nativeReviews": [
     {
-      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Regression-20261129-162906",
+      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Regression-20261130-012521",
       "checks": [
         {
           "aircraft": "JFD-28 Courier",
@@ -53,7 +53,7 @@
         },
         {
           "rampReleasedAfterBothSupportsFail": true,
-          "rampSeparation": 5.18456459,
+          "rampSeparation": 5.45277834,
           "rampRepairedWithSupports": true
         },
         {
@@ -67,14 +67,14 @@
           "physicalGearDebris": true,
           "visualWheelsFollowNativeDebris": true,
           "coreHp": 100.0,
-          "coordinatorPeakMs": 3.5173,
+          "coordinatorPeakMs": 3.4489,
           "gearOriginPairs": 7
         }
       ],
       "scope": "Native support-loss, authored gear animation, physical debris and ramp repair. This is not a frame-time benchmark."
     },
     {
-      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Flight-20261129-162946",
+      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Flight-20261130-012555",
       "checks": [
         {
           "aircraft": "JFD-28 Courier",
@@ -94,7 +94,7 @@
         },
         {
           "rampReleasedAfterBothSupportsFail": true,
-          "rampSeparation": 5.43941259,
+          "rampSeparation": 5.36069,
           "rampRepairedWithSupports": true
         },
         {
@@ -108,7 +108,7 @@
           "physicalGearDebris": true,
           "visualWheelsFollowNativeDebris": true,
           "coreHp": 100.0,
-          "coordinatorPeakMs": 3.7733,
+          "coordinatorPeakMs": 3.4531,
           "gearOriginPairs": 7
         }
       ],
@@ -202,7 +202,7 @@
   "hangarExit": true,
   "windowCabin": true,
   "scope": "Native single-player reviews and real-game single-player runs listed here. No multiplayer certification and no claim beyond the listed runs.",
-  "basedOn": "0.2.2 + cockpit work: windscreen opened from the inside (CourierWindscreen), ceiling camera screens removed and cabin edges cleaned (CourierBayAndScreens), redesigned MFD pages and dark rear screens in flight (CourierMfdPages), display brightness, MASTER WARN/CAUTION and night panel flood (CourierCockpitLighting), ADAPT bezel title (CourierCockpitLighting), radial menu on '.' and the native target camera on ADAPT (CourierCockpitMenu). Family DLLs, data DLL and bundle identical to 0.2.2.",
+  "basedOn": "0.2.3 + flying carrier: AI FS-20 on the back with its own weapon station, Dorsal Fighter panel, hydraulic lifts in the fighter's livery (CourierParasiteFighter, CourierDorsalLift), paired CIWS selectors with F | R, Underwing Strike Pair options (CourierUnderwingOptions). Family DLLs, data DLL and bundle identical to 0.2.3.",
   "retroKitEvidence": [
     "Type12RetroKit 0.4.1: build-type12-retro.ps1 PASS (RetroIgnitionPolicyTests: 3 km lands, 6 km fuel-bound unsafe).",
     "Ignus (Terrain_naval) planner scan, fixture: 0.4.0 67/84 resolved (every 2.5 km case refused); 0.4.1 56/56 at 0.3/1.2/2.5/3.5 km AGL.",
@@ -210,12 +210,12 @@
     "Real flight over Ignus at 700 m AGL with 0.4.1: touchdown 1.0 m/s."
   ],
   "runtimeEvidence": [
-    "All probe runs use the native HDR capture path (NativeGameCapture). The final runtime is byte-identical to the test copy that ran the last title, native and radial checks; earlier cockpit evidence ran on intermediate builds of the same files.",
-    "Windscreen: glass seen from the eye reaches 17 deg ahead, only a ~8 deg slit was visible in 0.2.2 (flight-ws-base-20261128-140048); clipped opening with clean edge (flight-ws-clip-20261128-141112); nose crown frames hidden only for cameras within 3 m of the eye (flight-ws-frames-20261128-142810); 33-view seat grid against 0.2.2 (flight-ws-grid-20261128-151003 x flight-ws-grid022-20261128-151037); rail flaps flattened (flight-ws-flat11-20261128-172306); backing, ceiling normals and hatches (flight-ws-cab10-20261129-013337); final opening 'top 17.4 deg ahead, 10.9 at 42, 4.5 at 50' (flight-ws-glass42-20261129-022319).",
-    "Windscreen with other heads and suns: eye, lean 0.22 m left/right, up 0.15, down 0.10, forward/back 0.20 m, at 07:00, 12:00, 17:30 and 20:30 (LevelInfo.SetTimeOfDay), 58 views, no holes or cut edges (flight-wsheads1-20261129-160610).",
-    "MFD pages in per-screen proportions, PING/LOCK simulated (flight-mfd4-20261129-045429); rear CARGO, AUX and repeater screens UnityBlack in flight at 2886 m, pages on the ground (flight-mfoff-flight-20261129-143953, flight-mfoff-ground-20261129-144035).",
-    "Brightness and annunciators: day clear, FUEL LOW, LOCK, clear, night (brightness 0.40, daylight 0.00), night LOCK + FUEL LOW, matching the simulated states (flight-ck5-20261129-141432). Fire, engine damage and missiles were not exercised in real flight.",
-    "Radial menu on the final runtime, in flight at about 2900 m: TAXI, CARGO BAY, TARGET, 25 km, sensor maximum and AUTO each selected, the wheel closed and the native Eject page restored after each; the native TargetCam takes over when a target is selected; gear down returns AUTO (flight-radial023b-20261129-172907). The run before it (flight-radial023-20261129-172737) landed the TAXI and 25 km picks on later wedges (CARGO BAY, 100 km); the probe writes the wheel's mouse delta while live mouse input is also read, and the repeat on the same binary picked every wedge.",
-    "ADAPT bezel title: all five engraved titles resolved (10/10, 17/17, 13/13, 10/10, 11/11 letters), 7 cover and 183 letter triangles (flight-bezeltitle7-20261129-162503); from the eye at 07:00, 12:00, 17:30 and 20:30 with the overlay on and off, only the pixels inside the letters' box change (flight-bezeltitle9-20261129-162802)."
+    "Native reviews on the final runtime: native-Regression-20261130-012521 and native-Flight-20261130-012555 PASS.",
+    "All probe runs use the native HDR capture path (NativeGameCapture). Evidence folders are under D:/Artifacts/Superheavy/courier-ge87-integration-20261120/02-engines-unity on the author PC.",
+    "Dorsal fighter on its own station: FS-20NA launched at about 2870 m and 570 km/h with the panel's loadout, 75% fuel and the chosen livery ('PALA Matte Night - NA', 109 materials on the carried copy), separation in 4.4 s, no Courier part lost, fighter alive, reloaded by re-arm (flight-dfliv-20261130-000100).",
+    "Loadout strip: buttons 150 px, cards 176 px, dorsal and ventral CIWS pairs in one selector each, split button reads F | R (flight-dfstrip2-20261130-000529, flight-dfstrip3-20261130-000825).",
+    "Underwing Strike Pair: 30 options, 26 offered in the test mission (nuclear and cluster filtered by the game rules); two Piledriver TBM hang at +/-18 m, clear of the nacelles (flight-uwmenu-20261130-001730, flight-uwflight2-20261130-002002).",
+    "Dorsal panel weapon lists equal the game selector for FS-20C, 8/8 hardpoint sets item by item (flight-order-20261130-002520).",
+    "Hydraulic lifts on the final runtime: FS-20NA night livery and FS-20C 'PALA Desert Splinter', at rest, mid-lift and fully raised; painted sleeve, beam and housing take the fighter livery; launch, separation and re-arm unchanged (flight-lift4-20261130-012151, flight-lift5c-20261130-012335)."
   ]
 }

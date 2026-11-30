@@ -48,6 +48,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             CourierCargoRelease.Install(h);
             CourierBayAndScreens.Install(h);
             CourierMfdPages.Install(h);
+            CourierParasiteFighter.Install(h);
             CourierWaterline.Install(h);
             CourierEnglishNotices.Install(h);
             CourierFireInterlock.Install(h);
