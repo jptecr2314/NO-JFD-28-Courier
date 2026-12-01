@@ -1,3 +1,12 @@
+# 0.2.5 prerelease [0.34.6]
+
+- Dorsal fighter shows its chosen weapons and its pilot while carried.
+- Hydraulic lifts wear the Courier's livery and follow livery changes.
+- Weapon selector: side profile of the carried fighter instead of the CIWS
+  gun icon.
+- Lighter separation (collision exclusions limited to the separation path,
+  2 to 3 ms). Reported launch crashes not reproduced yet.
+
 # 0.2.4 prerelease [0.34.6]
 
 - Flying carrier: one AI FS-20 on the Courier's back, chosen in the new

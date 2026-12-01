@@ -192,8 +192,9 @@ namespace Japensou.NuclearOption.CurrentDamage
             prefab.transform.SetParent(templates.transform, false);
             prefab.AddComponent<CourierDorsalFighter>().fighterKey = key;
 
+            // Owner, 30/11/2026, on the CIWS gun drawing the station used to borrow: "vê outra coisa pra botar no lugar disso".
+            // The fighter's map symbol until CourierDorsalFighter.Setup draws the carried model's side profile over it.
             Sprite icon = null;
-            if (Encyclopedia.WeaponLookup.TryGetValue("jp_superheavy_ciws35", out var ciws) && ciws?.info != null) icon = ciws.info.weaponIcon;
             var info = ScriptableObject.CreateInstance<WeaponInfo>();
             info.name = mountKey; info.hideFlags = HideFlags.DontUnloadUnusedAsset;
             info.weaponName = def.unitName + " (dorsal)";
@@ -295,6 +296,109 @@ namespace Japensou.NuclearOption.CurrentDamage
         }
     }
 
+    // Weapon-selector icon of the dorsal station: the fighter's LOD0 side profile, nose left, drawn as light lines on black
+    // like the cargo profiles of the family runtime (SuperheavyCargoIcons, which lives in the frozen DLL, so it is mirrored
+    // here). One render per fighter key, when its mount is first made.
+    internal static class CourierDorsalIcon
+    {
+        private const int Width = 512, Height = 256, Layer = 31;
+
+        // perfnew2/perfshaders-20261130: Shader.Find misses "Universal Render Pipeline/Unlit" although the build has it loaded,
+        // so it is looked up among the loaded shaders. Hidden/Internal-Colored is no substitute: it multiplies by the vertex
+        // colour, and the FS-20 hull and wings carry dark vertex colours (they drew black, perfnew3/4).
+        internal static Shader Unlit()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader != null) return shader;
+            foreach (var s in Resources.FindObjectsOfTypeAll<Shader>()) if (s != null && s.name == "Universal Render Pipeline/Unlit") return s;
+            return null;
+        }
+
+        internal static Sprite Render(GameObject source, string name, Shader shader)
+        {
+            if (source == null || shader == null) return null;
+            var host = new GameObject("Courier dorsal icon capture"); host.transform.position = new Vector3(90000, 90000, 90000);
+            var materials = new List<Material>();
+            var cameraObject = new GameObject("Courier dorsal icon camera"); var camera = cameraObject.AddComponent<Camera>(); camera.enabled = false;
+            var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
+            var texture = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active;
+            bool success = false;
+            try
+            {
+                var low = new HashSet<Renderer>(); var primary = new HashSet<Renderer>();
+                foreach (var group in source.GetComponentsInChildren<LODGroup>(true))
+                {
+                    var lods = group.GetLODs(); if (lods.Length == 0) continue;
+                    primary.UnionWith(lods[0].renderers); foreach (var lod in lods.Skip(1)) low.UnionWith(lod.renderers);
+                }
+                low.ExceptWith(primary);
+                Bounds bounds = default; bool any = false; int number = 0;
+                foreach (var original in source.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (low.Contains(original) || !original.enabled || !Visible(original.transform, source.transform) ||
+                        !original.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
+                    var node = new GameObject(original.name); node.layer = Layer; node.transform.SetParent(host.transform, false);
+                    node.transform.localPosition = source.transform.InverseTransformPoint(original.transform.position);
+                    node.transform.localRotation = Quaternion.Inverse(source.transform.rotation) * original.transform.rotation;
+                    var scale = original.transform.lossyScale; var rootScale = source.transform.lossyScale;
+                    node.transform.localScale = new Vector3(scale.x / rootScale.x, scale.y / rootScale.y, scale.z / rootScale.z);
+                    node.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                    var material = new Material(shader); float shade = .35f + (number++ % 8) * .075f;
+                    material.SetColor("_BaseColor", new Color(shade, shade, shade, 1)); material.color = new Color(shade, shade, shade, 1); materials.Add(material);
+                    var renderer = node.AddComponent<MeshRenderer>(); renderer.sharedMaterials = Enumerable.Repeat(material, filter.sharedMesh.subMeshCount).ToArray();
+                    renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
+                    if (!any) { bounds = renderer.bounds; any = true; } else bounds.Encapsulate(renderer.bounds);
+                }
+                if (!any) { CurrentAirframeDamagePlugin.Log.LogWarning($"Courier dorsal fighter icon: {name} has no visible LOD0 mesh."); return null; }
+                camera.cullingMask = 1 << Layer; camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
+                camera.orthographic = true; camera.orthographicSize = Mathf.Max(bounds.size.y * .7f, bounds.size.z * .27f);
+                camera.aspect = 2f; camera.nearClipPlane = .1f; camera.farClipPlane = 200f; camera.allowHDR = false; camera.allowMSAA = false;
+                camera.transform.position = bounds.center + Vector3.left * 50f;
+                camera.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up); camera.targetTexture = target;
+                target.Create();
+                if (GraphicsSettings.currentRenderPipeline == null) camera.Render();
+                else RenderPipeline.SubmitRenderRequest(camera, new RenderPipeline.StandardRequest { destination = target });
+                RenderTexture.active = target; texture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0); texture.Apply();
+                var pixels = texture.GetPixels32(); var ink = new Color32[pixels.Length]; int marked = 0;
+                for (int y = 1; y < Height - 1; y++) for (int x = 1; x < Width - 1; x++)
+                    {
+                        int i = y * Width + x; int value = pixels[i].r; byte line = 0;
+                        if (value > 20)
+                            foreach (int n in new[] { i - 1, i + 1, i - Width, i + Width })
+                                line = (byte)Math.Max(line, pixels[n].r <= 20 ? 255 : Math.Abs(value - pixels[n].r) > 9 ? 190 : 0);
+                        ink[i] = new Color32(line, line, line, 255); if (line > 0) marked++;
+                    }
+                if (marked < 40) { CurrentAirframeDamagePlugin.Log.LogWarning($"Courier dorsal fighter icon: {name} rendered empty ({marked} line pixels)."); return null; }
+                var softened = (Color32[])ink.Clone();
+                for (int y = 1; y < Height - 1; y++) for (int x = 1; x < Width - 1; x++)
+                    {
+                        int i = y * Width + x;
+                        byte value = (byte)Math.Max(ink[i].r, Math.Max(Math.Max(ink[i - 1].r, ink[i + 1].r), Math.Max(ink[i - Width].r, ink[i + Width].r)) * 3 / 5);
+                        softened[i] = new Color32(value, value, value, 255);
+                    }
+                texture.SetPixels32(softened); texture.Apply(); texture.name = name;
+                texture.filterMode = FilterMode.Bilinear; texture.wrapMode = TextureWrapMode.Clamp;
+                var sprite = Sprite.Create(texture, new Rect(0, 0, Width, Height), new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect);
+                sprite.name = name; success = true;
+                CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter icon: {name} profile drawn with {shader.name} ({marked} line pixels).");
+                return sprite;
+            }
+            finally
+            {
+                RenderTexture.active = previous; camera.targetTexture = null; host.SetActive(false); target.Release();
+                Object.Destroy(target); Object.Destroy(host); Object.Destroy(cameraObject); foreach (var m in materials) Object.Destroy(m);
+                if (!success) Object.Destroy(texture);
+            }
+        }
+
+        private static bool Visible(Transform part, Transform root)
+        {
+            for (; part != null && part != root; part = part.parent) if (!part.gameObject.activeSelf) return false;
+            return true;
+        }
+    }
+
     // Waits for the Courier to belong to the local player, then registers the dorsal fighter station if one is chosen.
     internal sealed class CourierDorsalFighterHost : MonoBehaviour
     {
@@ -367,6 +471,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             fighterLoad = CourierParasiteFighter.ChosenLoadout(definition);
             fighterFuel = CourierParasiteFighter.ChosenFuel;
             if (!Build()) return false;
+            StartCoroutine(DrawIcon());
             var anchor = new GameObject("Courier dorsal fighter mount").transform;
             anchor.SetParent(under.transform, false);
             anchor.SetPositionAndRotation(model.transform.position, model.transform.rotation);
@@ -376,6 +481,23 @@ namespace Japensou.NuclearOption.CurrentDamage
             model.SetActive(true); AddMass();
             StartCoroutine(ApplyLivery());
             return true;
+        }
+
+        // Weapon-selector icon: side profile of the carried model as built (hull without gear, the chosen stores, the pilot),
+        // in the line style of the cargo profiles. Redrawn at each Courier spawn, since the stores follow the panel.
+        private static readonly Dictionary<string, Sprite> Icons = new Dictionary<string, Sprite>();
+        private IEnumerator DrawIcon()
+        {
+            Shader shader = null;
+            for (int i = 0; i < 20 && (shader = CourierDorsalIcon.Unlit()) == null; i++) yield return new WaitForSeconds(1f);
+            if (info == null || model == null) yield break;
+            if (shader == null) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter icon: no unlit shader loaded; keeping the map symbol."); yield break; }
+            Sprite icon = null;
+            try { icon = CourierDorsalIcon.Render(model, "CourierDorsal_" + fighterKey, shader); }
+            catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter icon: " + e.Message); }
+            if (icon == null) yield break;
+            if (Icons.TryGetValue(fighterKey, out var old) && old != null && old != icon) { if (info.weaponIcon == old) info.weaponIcon = null; Destroy(old.texture); Destroy(old); }
+            Icons[fighterKey] = icon; info.weaponIcon = icon;
         }
 
         // The carried copy wears the chosen livery too (the launched aircraft gets it from SpawnAircraft). Same steps as the
@@ -421,7 +543,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                 }
             }
             lifts?.Paint(data.Texture, data.Glossiness);
-            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: carried model painted with '{liveryName}' ({painted} materials{(lifts?.FighterPaint != null ? ", lifts too" : "")}).");
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: carried model painted with '{liveryName}' ({painted} materials{(lifts?.UsesFighterPaint == true ? ", lifts too" : "")}).");
         }
 
         private void ReleaseLivery()
@@ -473,44 +595,93 @@ namespace Japensou.NuclearOption.CurrentDamage
             model.transform.SetPositionAndRotation(root.TransformPoint(local), root.rotation);
             modelRest = model.transform.localPosition;
             BuildCradle(top, local);
-            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: {definition.unitName} on the back at {local.ToString("F2")} (skin top {top:F2}, part {under.name}).");
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: {definition.unitName} on the back at {local.ToString("F2")} (skin top {top:F2}, part {under.name}), {storesShown} external store(s) shown, {bakedMeshes.Count} skinned mesh(es) baked.");
             return true;
         }
+
+        // Owner, 30/11/2026 (screenshot of a bare FS-20 on the back): "tem q fazer com que os armamentos pré selecionados já
+        // estejam amostra". The carried copy now also shows the panel's stores: each chosen mount's prefab renderers are
+        // copied onto every external hardpoint of its set, at the hardpoint's pose in the prefab (as Hardpoint.SpawnMount
+        // parents the mount). Hardpoints behind bay doors stay empty: their doors are closed while carried. The stores are
+        // part of the model box, so the fighter sits high enough for stores hanging below the belly.
+        private int storesShown;
+        private readonly List<Mesh> bakedMeshes = new List<Mesh>();
 
         private bool BuildModel()
         {
             var prefab = definition.unitPrefab.transform;
+            model = new GameObject("Courier dorsal " + definition.jsonKey);
+            model.SetActive(false);
+            var inv = prefab.worldToLocalMatrix; bool any = false;
+            CopyRenderers(definition.unitPrefab, prefab, inv, ref any);
+            storesShown = 0;
+            var sets = CourierParasiteFighter.Sets(definition);
+            var load = fighterLoad ?? CourierParasiteFighter.DefaultLoadout(definition);
+            for (int i = 0; load != null && sets != null && i < sets.Length && i < load.weapons.Count; i++)
+            {
+                var mount = load.weapons[i];
+                if (mount == null || mount.prefab == null || sets[i]?.hardpoints == null) continue;
+                var mroot = mount.prefab.transform;
+                foreach (var hp in sets[i].hardpoints)
+                {
+                    if (hp == null || hp.transform == null || (hp.bayDoors != null && hp.bayDoors.Length > 0)) continue;
+                    // mount prefab space -> hardpoint -> fighter prefab space
+                    var toModel = inv * hp.transform.localToWorldMatrix * mroot.worldToLocalMatrix;
+                    if (CopyRenderers(mount.prefab, mroot, toModel, ref any) > 0) storesShown++;
+                }
+            }
+            if (!any) { Destroy(model); model = null; CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: no visible model in " + definition.jsonKey + "."); return false; }
+            return true;
+        }
+
+        // Copies the LOD0 mesh renderers under 'src' into the model (toModel: src world space -> model space), growing the box.
+        private int CopyRenderers(GameObject src, Transform root, Matrix4x4 toModel, ref bool any)
+        {
             var lodOnly = new HashSet<Renderer>();
-            foreach (var lg in definition.unitPrefab.GetComponentsInChildren<LODGroup>(true))
+            foreach (var lg in src.GetComponentsInChildren<LODGroup>(true))
             {
                 var lods = lg.GetLODs(); var first = new HashSet<Renderer>();
                 if (lods.Length > 0) foreach (var r in lods[0].renderers) if (r != null) first.Add(r);
                 for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null && !first.Contains(r)) lodOnly.Add(r);
             }
-            model = new GameObject("Courier dorsal " + definition.jsonKey);
-            model.SetActive(false);
-            var inv = prefab.worldToLocalMatrix; bool any = false;
-            foreach (var r in definition.unitPrefab.GetComponentsInChildren<MeshRenderer>(true))
+            int n = 0;
+            foreach (var r in src.GetComponentsInChildren<Renderer>(true))
             {
-                if (!r.enabled || lodOnly.Contains(r) || !Active(r.transform, prefab) || Skip(r, prefab)) continue;
-                var mf = r.GetComponent<MeshFilter>();
-                if (mf == null || mf.sharedMesh == null) continue;
-                var m = inv * r.transform.localToWorldMatrix;
+                if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
+                if (!r.enabled || lodOnly.Contains(r) || !Active(r.transform, root) || Skip(r, root)) continue;
+                Mesh mesh; Matrix4x4 m;
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    // the pilot (owner 30/11/2026: "tem como tbm deixar o piloto visível?") is skinned: a static snapshot of
+                    // its rest pose, baked without the renderer's scale
+                    if (smr.sharedMesh == null) continue;
+                    mesh = new Mesh { name = smr.sharedMesh.name + " (carried)" };
+                    try { smr.BakeMesh(mesh); } catch (Exception) { Destroy(mesh); continue; }
+                    if (mesh.vertexCount == 0) { Destroy(mesh); continue; }
+                    bakedMeshes.Add(mesh);
+                    m = toModel * Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
+                }
+                else
+                {
+                    var mf = r.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    mesh = mf.sharedMesh; m = toModel * r.transform.localToWorldMatrix;
+                }
                 var go = new GameObject(r.name);
                 go.transform.SetParent(model.transform, false);
                 go.transform.localPosition = m.GetColumn(3); go.transform.localRotation = m.rotation; go.transform.localScale = m.lossyScale;
-                go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterials = r.sharedMaterials; mr.shadowCastingMode = ShadowCastingMode.On; mr.receiveShadows = true;
-                var b = mf.sharedMesh.bounds;
+                var b = mesh.bounds;
                 for (int i = 0; i < 8; i++)
                 {
                     var c = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
                     if (!any) { bounds = new Bounds(c, Vector3.zero); any = true; } else bounds.Encapsulate(c);
                 }
+                n++;
             }
-            if (!any) { Destroy(model); model = null; CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: no visible model in " + definition.jsonKey + "."); return false; }
-            return true;
+            return n;
         }
 
         private static bool Active(Transform t, Transform root)
@@ -519,14 +690,14 @@ namespace Japensou.NuclearOption.CurrentDamage
             return true;
         }
 
-        // Gear, runway lights, the pilot, afterburner and nozzle glow, debug arrows and the collision-LOD meshes.
+        // Gear, runway lights, afterburner and nozzle glow, debug arrows and the collision-LOD meshes (the pilot stays: owner 30/11/2026).
         private static bool Skip(Renderer r, Transform root)
         {
             for (var t = r.transform; t != null && t != root; t = t.parent)
             {
                 string n = t.name.ToLowerInvariant();
                 if (n.StartsWith("gear_") || n.StartsWith("gearhinge") || n.Contains("wheel") || n.Contains("chock") || n.Contains("gearlight")
-                    || n.Contains("sprung") || n.Contains("bumpstop") || n.Contains("pilot") || n.Contains("debug")) return true;
+                    || n.Contains("sprung") || n.Contains("bumpstop") || n.Contains("debug")) return true;
             }
             foreach (var mat in r.sharedMaterials)
             {
@@ -608,6 +779,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             SetLift(1f);
             if (carrier == null || model == null || (under != null && under.IsDetached())) { launching = false; yield break; }
             Aircraft fighter;
+            var watch = System.Diagnostics.Stopwatch.StartNew(); long spawnMs = 0;
             try
             {
                 var spawner = Object.FindObjectOfType<Spawner>();
@@ -622,6 +794,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                 fighter = spawner.SpawnAircraft(null, definition.unitPrefab, fighterLoadout, fuel, livery, at.ToGlobalPosition(), rot, velocity, null,
                     carrier.NetworkHQ, "Courier dorsal " + definition.unitName + " " + (++launched), 1f, .8f);
                 if (fighter == null) throw new InvalidOperationException("spawn returned null");
+                spawnMs = watch.ElapsedMilliseconds;
             }
             catch (Exception e)
             {
@@ -633,8 +806,9 @@ namespace Japensou.NuclearOption.CurrentDamage
             try { weaponStation?.UpdateLastFired(1); } catch (Exception) { }
             model.SetActive(false); RemoveMass();
             try { fighter.SetGear(LandingGear.GearState.LockedRetracted); } catch (Exception) { }
+            long handMs = watch.ElapsedMilliseconds - spawnMs;
             float speed = carrier.rb != null ? carrier.rb.velocity.magnitude : 0f;
-            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: launched {definition.unitName} at {carrier.radarAlt:F0} m, {speed * 3.6f:F0} km/h, loadout [{string.Join(", ", LoadoutNames)}], livery '{liveryName}'.");
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: launched {definition.unitName} at {carrier.radarAlt:F0} m, {speed * 3.6f:F0} km/h, loadout [{string.Join(", ", LoadoutNames)}], livery '{liveryName}'; spawn {spawnMs} ms, hand-over {handMs} ms.");
             CourierParasiteFighter.Report(carrier, definition.unitName + " launched.");
             StartCoroutine(Lower());
             yield return Separate(fighter);
@@ -653,11 +827,15 @@ namespace Japensou.NuclearOption.CurrentDamage
         // 4 m above where it left; there it keeps at least 2 m/s upward relative velocity.
         private IEnumerator Separate(Aircraft fighter)
         {
-            var ours = new List<Collider>(); var theirs = new List<Collider>();
-            foreach (var p in carrier.partLookup) if (p != null) ours.AddRange(p.GetComponentsInChildren<Collider>(true));
-            theirs.AddRange(fighter.GetComponentsInChildren<Collider>(true));
-            foreach (var p in fighter.partLookup) if (p != null) theirs.AddRange(p.GetComponentsInChildren<Collider>(true));
+            // Players reported hitches and even crashes at the launch (30/11/2026). The lists used to be gathered per part
+            // with GetComponentsInChildren, so nested parts repeated every collider below them, and every Courier collider
+            // was paired with every fighter collider: Physics.IgnoreCollision ran for millions of pairs, twice. Now each
+            // collider counts once, and only the Courier colliders near the separation corridor are paired.
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var theirs = Colliders(fighter, fighter.partLookup, null);
+            var ours = Colliders(carrier, carrier.partLookup, fighter);
             Ignore(ours, theirs, true);
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: separation ignores {ours.Count} x {theirs.Count} collider pairs ({sw.ElapsedMilliseconds} ms).");
             yield return null;
             try { if (fighter != null && !fighter.Ignition) fighter.CmdToggleIgnition(); } catch (Exception) { }
             var bodies = new List<Rigidbody>();
@@ -680,6 +858,27 @@ namespace Japensou.NuclearOption.CurrentDamage
             }
             if (fighter != null && carrier != null) Ignore(ours, theirs, false);
             CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal fighter: separation done in {Time.time - t0:F1} s, rail steps {railed}.");
+        }
+
+        // Every non-trigger collider of the aircraft once. With a corridor aircraft, only the ones whose bounds come within
+        // reach of its path: from 40 m behind to 70 m ahead of where it left, as wide as the aircraft plus 8 m.
+        private static List<Collider> Colliders(Aircraft a, IEnumerable<UnitPart> parts, Aircraft corridor)
+        {
+            var set = new HashSet<Collider>(a.GetComponentsInChildren<Collider>(true));
+            foreach (var p in parts)
+                if (p != null && !p.transform.IsChildOf(a.transform)) set.UnionWith(p.GetComponentsInChildren<Collider>(true));
+            set.RemoveWhere(c => c == null || c.isTrigger);
+            if (corridor == null) return set.ToList();
+            var start = corridor.transform.position; var along = a.transform.forward;
+            float reach = 8f;
+            foreach (var c in corridor.GetComponentsInChildren<Collider>(true)) if (c != null && !c.isTrigger) reach = Mathf.Max(reach, (c.bounds.center - start).magnitude + c.bounds.extents.magnitude + 8f);
+            reach = Mathf.Min(reach, 30f);
+            return set.Where(c =>
+            {
+                var b = c.bounds;
+                float t = Mathf.Clamp(Vector3.Dot(b.center - start, along), -40f, 70f);
+                return b.SqrDistance(start + along * t) <= reach * reach;
+            }).ToList();
         }
 
         private static void Ignore(List<Collider> a, List<Collider> b, bool ignore)
@@ -709,6 +908,8 @@ namespace Japensou.NuclearOption.CurrentDamage
             RemoveMass();
             ReleaseLivery();
             if (model != null) Destroy(model);
+            foreach (var bm in bakedMeshes) if (bm != null) Destroy(bm);
+            bakedMeshes.Clear();
             lifts?.Destroy();
             if (Point?.transform != null) Destroy(Point.transform.gameObject);
         }

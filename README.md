@@ -1,4 +1,4 @@
-# JFD-28 Courier 0.2.4 [0.34.6]
+# JFD-28 Courier 0.2.5 [0.34.6]
 
 Courier-only distribution for Nuclear Option 0.34.6. **Balanced is fixed.**
 Bastion and the Performance/Detailed choices are not included. The Courier's
@@ -29,6 +29,22 @@ turret options, cargo/weapon selectors and liveries remain.
 - The whole interior (flight deck, cargo bay, structure and ramp mechanisms)
   is drawn within 250 m of the camera, from any angle: through the windows,
   an open ramp or bay, and damage openings. Dark grey cabin finish.
+
+## Changes in 0.2.5
+
+- The dorsal fighter on the Courier's back now shows the weapons chosen in the
+  "Dorsal Fighter" panel and its pilot in the seat, before it is launched.
+- The hydraulic lifts wear the Courier's livery (they wore the fighter's), and
+  follow it when the Courier's livery changes.
+- The weapon selector shows a side profile of the carried fighter, drawn from
+  the model on the back (with its weapons), instead of the CIWS gun icon.
+- Lighter separation: the collision exclusions between the fighter and the
+  Courier now cover only the parts near the separation path, without
+  duplicates, and take 2 to 3 ms. The launch itself still costs one long frame
+  (about 0.1 s on the test PC) while the game creates the AI aircraft, the same
+  as any AI aircraft the game spawns.
+- Not tested yet: the crashes some players reported when the fighter is
+  launched were not reproduced; a Player.log from an affected PC would help.
 
 ## Changes in 0.2.4
 
@@ -281,7 +297,7 @@ own installed game. Supply csc.exe through -CompilerPath; the compiler and the
 game DLLs are not redistributed here.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.4-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.5-Balanced.zip'
 ```
 
 The wrapper rebuilds CurrentAirframeDamage.dll with COURIER_ONLY and

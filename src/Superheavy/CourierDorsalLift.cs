@@ -14,8 +14,8 @@ namespace Japensou.NuclearOption.CurrentDamage
     //     reading as a bright slab);
     //   - a three-stage telescopic ram (painted housing, two chrome stages with collars) and two side guide dampers;
     //   - a cross beam and two rubber pads that meet the fighter's belly, each pad at the belly height measured above it.
-    // The painted parts use the fighter's skin material and sample its livery (and panel normals) at the belly point
-    // right above each lift, at the fighter's own texel density, so they wear the camouflage chosen in the panel.
+    // The painted parts wear the Courier's own paint (owner, 30/11/2026: "Do Courier"), sampled on the spine right under each
+    // lift at the Courier's texel density; the fighter's livery is only the fallback when the spine paint cannot be read.
     // The beam group rises by the full lift; the middle stage by half of it, like a real telescopic jack.
     internal sealed class CourierDorsalLift
     {
@@ -26,6 +26,8 @@ namespace Japensou.NuclearOption.CurrentDamage
         private readonly List<Mesh> meshes = new List<Mesh>();
 
         internal Material FighterPaint { get; private set; }
+        // true when at least one lift fell back to the fighter's livery (no readable Courier paint under it)
+        internal bool UsesFighterPaint { get; private set; }
 
         // Courier-local frame: x right, y up, z forward. zs: lift stations; top: highest skin under the footprint (fallback).
         internal static CourierDorsalLift Build(Aircraft carrier, UnitPart under, GameObject model, float[] zs, float top, float bellyFallback, Vector3 fighterCentre, string report)
@@ -56,6 +58,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             var rubber = Plain(baseUrp, new Color(.055f, .055f, .06f), 0f, .22f, "Courier lift pad");
             var well = Plain(baseUrp, new Color(.15f, .16f, .17f), .35f, .35f, "Courier lift well");
             var log = new List<string>();
+            var sync = root.AddComponent<PaintSync>();
             // One livery sample for every painted part: the fuselage side, where the camouflage shows (lift2: the belly
             // sample under the intake fell on a white marking, so one housing came out white and the other dark).
             var side = RayMeshes(fighterRs, ct.TransformPoint(new Vector3(8f, fighterCentre.y, fighterCentre.z)), -ct.right, 16f, m => m != null && m.HasProperty("_Livery"));
@@ -76,8 +79,10 @@ namespace Japensou.NuclearOption.CurrentDamage
                 }
                 float bl = Belly(-PadHalfX, out _), br = Belly(PadHalfX, out _), bc = Belly(0f, out _);
                 Material courierPaint = skin.ok && skin.material != null ? new Material(skin.material) { name = "Courier lift spine paint" } : null;
-                if (courierPaint != null) owned.Add(courierPaint);
-                var bodyPaint = FighterPaint ?? courierPaint ?? metal;
+                if (courierPaint != null) { owned.Add(courierPaint); sync.Track(courierPaint, skin.renderer, skin.submesh); }
+                var bodyPaint = courierPaint ?? FighterPaint ?? metal;
+                var paintMap = courierPaint != null ? Mapper(skin, ct, 1f) : fighterMap;
+                if (courierPaint == null && FighterPaint != null) UsesFighterPaint = true;
 
                 Func<Vector3, Vector3, Vector2> none = (p, n) => Vector2.zero;
 
@@ -89,27 +94,27 @@ namespace Japensou.NuclearOption.CurrentDamage
                 float lift = 2.2f, la = lift * .5f + gap + .2f, lb = lift * .5f + gap + .35f, lr = lift + gap + .3f;
 
                 // fixed: low lift well on the spine (dark rim around a recessed floor), main housing and guide housings
-                // (fighter paint), collars
+                // (Courier paint), collars
                 var fixedB = new MeshBuilder(4);
                 fixedB.Frustum(0, new Vector3(0f, yb - .17f, z), new Vector2(.64f, .8f), new Vector2(.58f, .74f), .21f, none);
                 fixedB.Frustum(3, new Vector3(0f, yb - .17f, z), new Vector2(.5f, .66f), new Vector2(.5f, .66f), .215f, none);
-                fixedB.Cylinder(1, new Vector3(0f, plateTop - .02f, z), .3f, housingTop - plateTop + .02f, 28, true, fighterMap);
+                fixedB.Cylinder(1, new Vector3(0f, plateTop - .02f, z), .3f, housingTop - plateTop + .02f, 28, true, paintMap);
                 fixedB.Cylinder(2, new Vector3(0f, housingTop - .045f, z), .33f, .045f, 28, true, none);
                 foreach (float gx in new[] { -GuideX, GuideX })
                 {
-                    fixedB.Cylinder(1, new Vector3(gx, plateTop - .02f, z), .08f, Mathf.Max(.05f, gap * .75f) + .02f, 16, true, fighterMap);
-                    fixedB.Frustum(1, new Vector3(gx * .58f, plateTop - .01f, z), new Vector2(.36f, .12f), new Vector2(.34f, .10f), .05f, fighterMap);
+                    fixedB.Cylinder(1, new Vector3(gx, plateTop - .02f, z), .08f, Mathf.Max(.05f, gap * .75f) + .02f, 16, true, paintMap);
+                    fixedB.Frustum(1, new Vector3(gx * .58f, plateTop - .01f, z), new Vector2(.36f, .12f), new Vector2(.34f, .10f), .05f, paintMap);
                 }
                 Part("Courier dorsal lift base " + i, fixedB, new[] { well, bodyPaint, metal, rubber }, Vector3.zero);
 
                 // middle stage: painted sleeve with its own collar, rises by half the lift (lift3: a chrome middle stage
                 // left the camouflage only on the short housing and the beam)
                 var midB = new MeshBuilder(2);
-                midB.Cylinder(0, new Vector3(0f, housingTop - la, z), .22f, la, 24, false, fighterMap);
+                midB.Cylinder(0, new Vector3(0f, housingTop - la, z), .22f, la, 24, false, paintMap);
                 midB.Cylinder(1, new Vector3(0f, housingTop - .035f, z), .245f, .035f, 24, true, none);
                 middles.Add(Part("Courier dorsal lift stage " + i, midB, new[] { bodyPaint, metal }, Vector3.zero));
 
-                // beam group: inner stage, guide rods, cross beam (fighter paint), pads (rubber, each to its own belly)
+                // beam group: inner stage, guide rods, cross beam (Courier paint), pads (rubber, each to its own belly)
                 var beamB = new MeshBuilder(3);
                 beamB.Cylinder(0, new Vector3(0f, beamBottom - lb, z), .155f, lb + .02f, 20, false, none);
                 foreach (float gx in new[] { -GuideX, GuideX })
@@ -117,14 +122,14 @@ namespace Japensou.NuclearOption.CurrentDamage
                     beamB.Cylinder(0, new Vector3(gx, beamBottom - lr, z), .042f, lr + .02f, 12, false, none);
                     beamB.Cylinder(2, new Vector3(gx, beamBottom - .09f, z), .065f, .09f, 14, true, none);
                 }
-                beamB.Frustum(1, new Vector3(0f, beamBottom, z), new Vector2(.66f, .30f), new Vector2(.74f, .36f), beamH, fighterMap);
+                beamB.Frustum(1, new Vector3(0f, beamBottom, z), new Vector2(.66f, .30f), new Vector2(.74f, .36f), beamH, paintMap);
                 beamB.Cylinder(2, new Vector3(0f, beamBottom - .05f, z), .19f, .05f, 20, true, none);
                 foreach (var (px, bb) in new[] { (-PadHalfX, bl), (PadHalfX, br) })
                     beamB.Frustum(2, new Vector3(px, beamTop - .01f, z), new Vector2(.17f, .36f), new Vector2(.15f, .34f), Mathf.Max(.03f, bb - beamTop + .015f), none);
                 beams.Add(Part("Courier dorsal lift beam " + i, beamB, new[] { chrome, bodyPaint, rubber }, Vector3.zero));
 
                 log.Add($"z {z:F1}: spine {yb:F2}{(skin.ok ? "" : " (collider)")}, belly L/C/R {bl:F2}/{bc:F2}/{br:F2}, rest gap {gap:F2} m, " +
-                        $"spine paint {(skin.ok ? skin.material?.name : "none")}");
+                        $"paint {(courierPaint != null ? $"{skin.material.name} uv {skin.uv.ToString("F3")} ({skin.uvPerMetre:F3}/m)" : FighterPaint != null ? "fighter (fallback)" : "plain")}");
             }
             CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal lift: {zs.Length} hydraulic lifts{(report != null ? " for " + report : "")}, " +
                 $"livery sample {(side.ok ? $"{side.material.name} uv {side.uv.ToString("F3")} ({side.uvPerMetre:F3}/m)" : "none")}; " + string.Join("; ", log) + ".");
@@ -139,7 +144,7 @@ namespace Japensou.NuclearOption.CurrentDamage
 
         internal void Paint(Texture livery, float gloss)
         {
-            if (FighterPaint == null || livery == null) return;
+            if (!UsesFighterPaint || FighterPaint == null || livery == null) return;
             FighterPaint.SetTexture("_Livery", livery);
             if (FighterPaint.HasProperty("_Glossiness")) FighterPaint.SetFloat("_Glossiness", gloss);
         }
@@ -208,7 +213,7 @@ namespace Japensou.NuclearOption.CurrentDamage
 
         internal struct MeshHit
         {
-            public bool ok; public float dist; public Vector3 point; public Vector2 uv; public float uvPerMetre; public Material material;
+            public bool ok; public float dist; public Vector3 point; public Vector2 uv; public float uvPerMetre; public Material material; public Renderer renderer; public int submesh;
         }
 
         // Nearest triangle hit over readable meshes (the carried copy has no colliders; the Courier's paint UV needs the mesh).
@@ -245,7 +250,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                         float u = Vector3.Dot(tv, pv) * inv; if (u < 0f || u > 1f) continue;
                         var qv = Vector3.Cross(tv, e1); float v = Vector3.Dot(dir, qv) * inv; if (v < 0f || u + v > 1f) continue;
                         float d = Vector3.Dot(e2, qv) * inv; if (d <= 0f || d >= best.dist) continue;
-                        best.ok = true; best.dist = d; best.point = origin + dir * d; best.material = mat;
+                        best.ok = true; best.dist = d; best.point = origin + dir * d; best.material = mat; best.renderer = r; best.submesh = s;
                         if (hasUv)
                         {
                             Vector2 ua = uvs[tris[t]], ub = uvs[tris[t + 1]], uc = uvs[tris[t + 2]];
@@ -258,6 +263,51 @@ namespace Japensou.NuclearOption.CurrentDamage
                 }
             }
             return best;
+        }
+
+        // The Courier's livery is applied after the lifts are built (palacourier-20261130-143118: a PALA Desert Camo Courier
+        // with lifts still in BDF Matte Gray), and changes when the livery is changed: each painted lift material follows
+        // the spine material it was sampled from, checked twice a second.
+        private sealed class PaintSync : MonoBehaviour
+        {
+            private readonly List<(Material paint, Renderer src, int sub, Material last)> items = new List<(Material, Renderer, int, Material)>();
+            private float next;
+            private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+            private static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), MainTex = Shader.PropertyToID("_MainTex");
+
+            internal void Track(Material paint, Renderer src, int sub) { if (paint != null && src != null) items.Add((paint, src, sub, null)); }
+
+            private void LateUpdate()
+            {
+                if (Time.unscaledTime < next) return;
+                next = Time.unscaledTime + .5f;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    var it = items[i];
+                    if (it.paint == null || it.src == null) continue;
+                    var mats = it.src.sharedMaterials;
+                    var cur = it.sub < mats.Length ? mats[it.sub] : null;
+                    if (cur == null) continue;
+                    // palacourier2: the livery reaches the skin through the renderer's property block, the shared material
+                    // keeps SHGT_Paint_bdf-matte; the block's base map wins when it has one
+                    Texture tex = null;
+                    if (it.src.HasPropertyBlock())
+                    {
+                        it.src.GetPropertyBlock(block, it.sub); tex = block.GetTexture(BaseMap) ?? block.GetTexture(MainTex);
+                        if (tex == null) { it.src.GetPropertyBlock(block); tex = block.GetTexture(BaseMap) ?? block.GetTexture(MainTex); }
+                    }
+                    if (tex == null && cur.HasProperty(BaseMap)) tex = cur.GetTexture(BaseMap);
+                    var mine = it.paint.HasProperty(BaseMap) ? it.paint.GetTexture(BaseMap) : null;
+                    if (cur == it.last && tex == mine) continue;
+                    var name = it.paint.name;
+                    if (it.paint.shader != cur.shader) it.paint.shader = cur.shader;
+                    it.paint.CopyPropertiesFromMaterial(cur);
+                    it.paint.name = name;
+                    if (tex != null) { if (it.paint.HasProperty(BaseMap)) it.paint.SetTexture(BaseMap, tex); if (it.paint.HasProperty(MainTex)) it.paint.SetTexture(MainTex, tex); }
+                    items[i] = (it.paint, it.src, it.sub, cur);
+                    if (tex != mine) CurrentAirframeDamagePlugin.Log.LogInfo($"Courier dorsal lift: paint follows the Courier livery ({(tex != null ? tex.name : "material")}).");
+                }
+            }
         }
 
         // Small mesh builder: flat-shaded frustum boxes and smooth cylinders (y up), several submeshes, a UV mapping per call.
