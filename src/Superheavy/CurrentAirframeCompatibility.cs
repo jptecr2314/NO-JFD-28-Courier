@@ -198,26 +198,42 @@ namespace Japensou.NuclearOption.CurrentDamage
                 Call(runtime,"Bind",__1,null);anchors.GetType().GetMethod("Apply",All).Invoke(anchors,new object[]{null});
                 var signature=string.Join("|",loadout.weapons.Select(w=>w?w.jsonKey:""));
                 if(Recovered.TryGetValue(__1,out var previous)&&previous.Signature==signature){ApplyRecovered(anchors,previous);return false;}
-                Recovered.Remove(__1);var state=new CargoState{Signature=signature};
-                var indices=Enumerable.Range(0,Math.Min(16,loadout.weapons.Count)).Where(i=>(i<3||i>=7)&&loadout.weapons[i]&&loadout.weapons[i].Cargo).ToArray();
-                if(indices.Length==0)return false;
+                Recovered.Remove(__1);
+                var indices=Enumerable.Range(0,Math.Min(16,loadout.weapons.Count)).Where(i=>(i<3||i>=7)&&loadout.weapons[i]&&loadout.weapons[i].Cargo).ToList();
+                if(indices.Count==0)return false;
                 var plan=Family("SuperheavySpatialCargoPlan");var aryx=(string[])AccessTools.Field(runtime,"AryxCargoKeys").GetValue(null);
                 // Ordinary native bay stores keep their established discrete
                 // anchors, including mounts which are not spatial singletons.
                 if(indices.All(i=>i<3&&!(bool)Call(runtime,"IsFrontOnly",loadout.weapons[i])&&!aryx.Contains((string)Call(plan,"SourceCargoKey",loadout.weapons[i].jsonKey))&&!(bool)Call(Family("SuperheavyQolStores"),"IsOptionalCargo",(string)Call(plan,"SourceCargoKey",loadout.weapons[i].jsonKey))))return true;
-                var itemType=Family("CargoItem");var items=Array.CreateInstance(itemType,indices.Length);
-                for(int n=0;n<indices.Length;n++){var measure=new object[]{loadout.weapons[indices[n]],null};if(!(bool)Call(plan,"TryMeasure",measure))throw new InvalidOperationException("Selected Courier cargo cannot be measured: "+loadout.weapons[indices[n]].jsonKey);items.SetValue(measure[1],n);}
-                var pack=new object[]{items,null};if(!(bool)Call(Family("SuperheavyCargoPacking"),"TryPack",pack))throw new InvalidOperationException("Selected Courier cargo does not fit the hold; selections were preserved.");
-                var loadType=Family("SpatialCargoLoad");var loads=Array.CreateInstance(loadType,indices.Length);var ctor=loadType.GetConstructors(All).Single();int at=0;
-                foreach(var placement in(Array)pack[1])
+                // Tester 01/12/2026 (flight-hangarai1-20261201-225222): the game's random AI loadout (WeaponManager.SelectAIAircraftWeapons)
+                // can pick cargo that does not fit the hold. This used to throw out of Hangar.SpawnAircraft after the Courier existed but
+                // before the hangar recorded it: an AI Courier sat in the HeavyHangar without leaving, the hangar stayed available and
+                // the next spawn landed inside it. Cargo that does not fit is now left off (last slot first) instead of thrown.
+                var itemType=Family("CargoItem");var loadType=Family("SpatialCargoLoad");var ctor=loadType.GetConstructors(All).Single();
+                var dropped=new List<string>();CargoState state=null;
+                while(indices.Count>0&&state==null)
                 {
-                    var t=placement.GetType();int n=(int)t.GetField("ItemIndex").GetValue(placement);var mount=loadout.weapons[indices[n]];
-                    var load=ctor.Invoke(new[]{(object)mount,items.GetValue(n),t.GetField("X").GetValue(placement),t.GetField("Y").GetValue(placement)});
-                    loads.SetValue(load,at++);state.Loads.Add(indices[n],load);
+                    var items=Array.CreateInstance(itemType,indices.Count);int bad=-1;
+                    for(int n=0;n<indices.Count&&bad<0;n++){var measure=new object[]{loadout.weapons[indices[n]],null};if(!(bool)Call(plan,"TryMeasure",measure))bad=n;else items.SetValue(measure[1],n);}
+                    if(bad>=0){dropped.Add(loadout.weapons[indices[bad]].jsonKey+" (cannot be measured)");loadout.weapons[indices[bad]]=null;indices.RemoveAt(bad);continue;}
+                    var pack=new object[]{items,null};
+                    if(!(bool)Call(Family("SuperheavyCargoPacking"),"TryPack",pack)){int last=indices.Count-1;dropped.Add(loadout.weapons[indices[last]].jsonKey+" (does not fit)");loadout.weapons[indices[last]]=null;indices.RemoveAt(last);continue;}
+                    var loads=Array.CreateInstance(loadType,indices.Count);var trial=new CargoState();int at=0;
+                    foreach(var placement in(Array)pack[1])
+                    {
+                        var t=placement.GetType();int n=(int)t.GetField("ItemIndex").GetValue(placement);var mount=loadout.weapons[indices[n]];
+                        var load=ctor.Invoke(new[]{(object)mount,items.GetValue(n),t.GetField("X").GetValue(placement),t.GetField("Y").GetValue(placement)});
+                        loads.SetValue(load,at++);trial.Loads.Add(indices[n],load);
+                    }
+                    var validate=new object[]{loads,null};
+                    if(!(bool)Call(plan,"TryValidate",validate)){int last=indices.Count-1;dropped.Add(loadout.weapons[indices[last]].jsonKey+" (cannot be released safely: "+validate[1]+")");loadout.weapons[indices[last]]=null;indices.RemoveAt(last);continue;}
+                    state=trial;
                 }
-                var validate=new object[]{loads,null};if(!(bool)Call(plan,"TryValidate",validate))throw new InvalidOperationException("Selected Courier cargo cannot be released safely: "+validate[1]+" Selections were preserved.");
+                if(dropped.Count>0)CurrentAirframeDamagePlugin.Log.LogWarning($"OWN_CARGO_TRIMMED {__1.name}: {dropped.Count} selected cargo left off so the rest fits the hold: {string.Join(", ",dropped)}.");
+                if(state==null)return false;
+                state.Signature=string.Join("|",loadout.weapons.Select(w=>w?w.jsonKey:""));
                 Recovered.Add(__1,state);ApplyRecovered(anchors,state);
-                CurrentAirframeDamagePlugin.Log.LogInfo("OWN_CARGO_RECOVERED "+indices.Length+" selected mounts; original slot IDs preserved.");return false;
+                CurrentAirframeDamagePlugin.Log.LogInfo("OWN_CARGO_RECOVERED "+indices.Count+" selected mounts; original slot IDs preserved.");return false;
             }
         }
         private static void ApplyRecovered(object anchors,CargoState state)

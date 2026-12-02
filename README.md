@@ -1,4 +1,4 @@
-# JFD-28 Courier 0.2.5 [0.34.6]
+# JFD-28 Courier 0.2.6 [0.34.6]
 
 Courier-only distribution for Nuclear Option 0.34.6. **Balanced is fixed.**
 Bastion and the Performance/Detailed choices are not included. The Courier's
@@ -29,6 +29,17 @@ turret options, cargo/weapon selectors and liveries remain.
 - The whole interior (flight deck, cargo bay, structure and ramp mechanisms)
   is drawn within 250 m of the camera, from any angle: through the windows,
   an open ramp or bay, and damage openings. Dark grey cabin finish.
+
+## Changes in 0.2.6
+
+- Fixed: AI Couriers stuck in the HeavyHangar. When the game picked a random
+  AI loadout whose cargo did not fit the bay, the runtime stopped the spawn
+  halfway: the AI Courier stayed inside with the doors closed and the hangar
+  was still marked free, so the next aircraft (often the player) spawned on
+  top of it and both exploded. Cargo that does not fit is now left off (last
+  slot first) and noted in the log; the AI Courier waits for the doors, taxis
+  out and the hangar is freed only after it has left. Loadouts chosen in the
+  Cargo Organizer were already checked before the spawn and are unchanged.
 
 ## Changes in 0.2.5
 
@@ -297,7 +308,7 @@ own installed game. Supply csc.exe through -CompilerPath; the compiler and the
 game DLLs are not redistributed here.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.5-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.6-Balanced.zip'
 ```
 
 The wrapper rebuilds CurrentAirframeDamage.dll with COURIER_ONLY and

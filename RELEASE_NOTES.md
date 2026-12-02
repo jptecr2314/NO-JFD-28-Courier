@@ -1,3 +1,9 @@
+# 0.2.6 prerelease [0.34.6]
+
+- Fixed: AI Couriers stuck in the HeavyHangar, with the next aircraft spawning
+  on top of them. A random AI cargo loadout that does not fit the bay is now
+  trimmed instead of stopping the spawn halfway.
+
 # 0.2.5 prerelease [0.34.6]
 
 - Dorsal fighter shows its chosen weapons and its pilot while carried.
