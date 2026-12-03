@@ -209,22 +209,38 @@ namespace Japensou.NuclearOption.CurrentDamage
             if (lensFailed) return false;
             DropLenses();
             var root = aircraft.transform;
+            // Courier: cabin "GE87 Interior | Cabin" (slots GE87_Bay_73 / _67, centres picked in lamps2). Bastion (owner 02/12/2026,
+            // the Courier cabin on the BG-280): its cabin SHGT_Cabin comes from the same generator (tools/
+            // detail_superheavy_central_cockpit.py, CC3 MASTER WARN / MASTER CAUTION at arc(+-11, 8.673, -.068)), with the
+            // materials named "R3 | Red warning filter" (used only by MASTER WARN) and "R3 | Amber annunciator lens" (c23-lamps).
+            // Its warn centre is the red filter's own centroid; the caution lens is its mirror across the centreline.
+            bool bastion = CourierMfdPages.IsBastion(aircraft);
+            string cabinName = bastion ? "SHGT_Cabin" : "GE87 Interior | Cabin";
+            string warnMat = bastion ? "SHGT_CC _ R3 _ Red warning filter" : "GE87_Bay_73", cautionMat = bastion ? "SHGT_CC _ R3 _ Amber annunciator lens" : "GE87_Bay_67";
             foreach (var r in aircraft.GetComponentsInChildren<MeshRenderer>(true).Concat(parts.SelectMany(p => p.GetComponentsInChildren<MeshRenderer>(true))).Distinct())
             {
-                if (r == null || !r.name.StartsWith("GE87 Interior | Cabin", StringComparison.Ordinal)) continue;
+                if (r == null || !(bastion ? r.name == cabinName : r.name.StartsWith(cabinName, StringComparison.Ordinal))) continue;
                 var mats = r.sharedMaterials; int w = -1, c = -1;
                 for (int i = 0; i < mats.Length; i++)
                 {
                     var n = mats[i] != null ? mats[i].name : "";
-                    if (n.StartsWith("GE87_Bay_73", StringComparison.Ordinal)) w = i; else if (n.StartsWith("GE87_Bay_67", StringComparison.Ordinal)) c = i;
+                    if (n.StartsWith(warnMat, StringComparison.Ordinal)) w = i; else if (n.StartsWith(cautionMat, StringComparison.Ordinal)) c = i;
                 }
                 if (w < 0 || c < 0) continue;
                 var mf = r.GetComponent<MeshFilter>(); var mesh = mf != null ? mf.sharedMesh : null;
                 if (mesh == null || !mesh.isReadable || w >= mesh.subMeshCount || c >= mesh.subMeshCount) continue;
                 var eye = aircraft.pilots != null && aircraft.pilots.Length > 0 && aircraft.pilots[0] != null ? aircraft.pilots[0].transform.position + root.up * .75f : root.position;
-                var warnMesh = LensMesh(r, mesh, w, root.TransformPoint(WarnCentre), eye, "MASTER WARN", out int tw, out int lw, out int warnLegendSlot);
-                var cautionMesh = LensMesh(r, mesh, c, root.TransformPoint(CautionCentre), eye, "MASTER CAUTION", out int tc, out int lc, out int cautionLegendSlot);
-                LensInfo = $"{r.name} warn slot {w}: {tw} lens + {lw} legend tris, caution slot {c}: {tc} lens + {lc} legend tris";
+                Vector3 warnCentre = WarnCentre, cautionCentre = CautionCentre;
+                if (bastion)
+                {
+                    var vv = mesh.vertices; var wt = mesh.GetTriangles(w);
+                    if (wt.Length == 0) continue;
+                    var sum = Vector3.zero; foreach (int i in wt) sum += root.InverseTransformPoint(r.transform.TransformPoint(vv[i]));
+                    warnCentre = sum / wt.Length; cautionCentre = new Vector3(-warnCentre.x, warnCentre.y, warnCentre.z);
+                }
+                var warnMesh = LensMesh(r, mesh, w, root.TransformPoint(warnCentre), eye, "MASTER WARN", out int tw, out int lw, out int warnLegendSlot);
+                var cautionMesh = LensMesh(r, mesh, c, root.TransformPoint(cautionCentre), eye, "MASTER CAUTION", out int tc, out int lc, out int cautionLegendSlot);
+                LensInfo = $"{r.name} warn slot {w}: {tw} lens + {lw} legend tris, caution slot {c}: {tc} lens + {lc} legend tris, centres {warnCentre.ToString("F3")} / {cautionCentre.ToString("F3")}, scale {r.transform.lossyScale.ToString("F3")}";
                 if (tw < 2 || tc < 2) { lensFailed = true; CurrentAirframeDamagePlugin.Log.LogWarning("Courier annunciators: lens triangles not found (" + LensInfo + "); left unlit."); return false; }
                 cabin = r; cabinFilter = mf; cabinMesh = mesh;
                 warnLit = Lit(mats[w], new Color(.55f, .03f, .02f)); cautionLit = Lit(mats[c], new Color(.80f, .42f, .06f));
@@ -249,6 +265,9 @@ namespace Japensou.NuclearOption.CurrentDamage
             var lens = new List<int>(); var legend = new List<int>();
             var t = r.transform;
             var toEye = t.InverseTransformVector((eyeW - centreW).normalized);
+            // tolerances below are metres; in mesh units they scale with the renderer (c24: the Bastion's SHGT_Cabin copied
+            // 477 "legend" triangles, black shards beside the lenses, where the Courier's cabin copies 100)
+            float unit = 1f / Mathf.Max(1e-6f, (t.lossyScale.x + t.lossyScale.y + t.lossyScale.z) / 3f);
             void Copy(int src, List<int> into, float lift)
             {
                 int key = lift > .0004f ? ~src : src;
@@ -270,7 +289,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             lensCount = lens.Count / 3; legendSlot = -1;
             if (any)
             {
-                box.Expand(.004f);
+                box.Expand(.004f * unit);
                 // only what stands at or in front of the lens face (the legend, 0.1 mm proud), never the housing behind it.
                 // The face is the largest eye-facing lens triangle; its normal, not the eye direction (ck4: 0 legend tris).
                 Vector3 n = toEye.normalized; float front = float.MinValue, best = 0f;
@@ -280,13 +299,17 @@ namespace Japensou.NuclearOption.CurrentDamage
                     var cross = Vector3.Cross(b - a, c - a); float area = cross.magnitude;
                     if (area > best && Vector3.Dot(cross, toEye) > 0f) { best = area; n = cross / area; front = Vector3.Dot(a - toEye * .00025f, n); }
                 }
-                bool Ahead(int i) => Vector3.Dot(v[i], n) >= front - .00003f;
+                bool Ahead(int i) => Vector3.Dot(v[i], n) >= front - .00003f * unit;
+                // legend strokes are millimetres wide; no edge of a letter triangle is longer than the lens (11 cm)
+                float maxEdge = .11f * unit;
+                bool Small(int a, int b, int c) => (v[a] - v[b]).sqrMagnitude < maxEdge * maxEdge && (v[b] - v[c]).sqrMagnitude < maxEdge * maxEdge && (v[c] - v[a]).sqrMagnitude < maxEdge * maxEdge;
                 for (int s = 0; s < mesh.subMeshCount; s++)
                 {
                     if (s == slot || mesh.GetTopology(s) != MeshTopology.Triangles) continue;
                     var other = mesh.GetTriangles(s); int before = legend.Count;
                     for (int i = 0; i < other.Length; i += 3)
-                        if (box.Contains(v[other[i]]) && box.Contains(v[other[i + 1]]) && box.Contains(v[other[i + 2]]) && Ahead(other[i]) && Ahead(other[i + 1]) && Ahead(other[i + 2]))
+                        if (box.Contains(v[other[i]]) && box.Contains(v[other[i + 1]]) && box.Contains(v[other[i + 2]]) && Ahead(other[i]) && Ahead(other[i + 1]) && Ahead(other[i + 2])
+                            && Small(other[i], other[i + 1], other[i + 2]))
                             for (int k = 0; k < 3; k++) Copy(other[i + k], legend, .0005f);
                     if (legend.Count > before && legendSlot < 0) legendSlot = s;
                 }
@@ -366,6 +389,8 @@ namespace Japensou.NuclearOption.CurrentDamage
         private void Engrave()
         {
             if (titleFailed) return;
+            // the bezel titles are engraved in the Courier's own cabin mesh; the Bastion's R11 cabin has none to retitle
+            if (!CourierMfdPages.IsCourier(aircraft)) { titleFailed = true; TitleInfo = "not a Courier cabin"; return; }
             if (title != null && titleSource != null && titleFilter != null && titleFilter.sharedMesh == titleSourceMesh)
             {
                 if (title.enabled != titleSource.enabled) title.enabled = titleSource.enabled;

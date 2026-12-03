@@ -14,7 +14,8 @@ namespace Japensou.NuclearOption.Superheavy
 #if COURIER_ONLY
     [BepInPlugin(PluginId, "JFD-28 Courier Flight Systems", "0.44.0")]
 #else
-    [BepInPlugin(PluginId, "JFD-28 Courier / BG-280 Bastion Flight Systems", "0.43.0")]
+    // 0.45.0 (30/11/2026, Bastion return): family build above the Courier-only 0.44.0 it replaces.
+    [BepInPlugin(PluginId, "JFD-28 Courier / BG-280 Bastion Flight Systems", "0.45.0")]
 #endif
     public sealed class SuperheavyGroundPhysicsPlugin : BaseUnityPlugin
     {

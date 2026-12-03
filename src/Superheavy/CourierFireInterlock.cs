@@ -38,7 +38,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                 if (TriggerTicks(__instance) > 2 && Queued(__instance) <= 0f)
                     return; // trigger not held: nothing to cut out
                 var unit = __instance.attachedUnit as Aircraft;
-                if (unit == null || unit.definition == null || unit.definition.jsonKey != "jp_superheavy_ground_test")
+                if (!CourierHandling.InheritsCourier(unit)) // Courier and, in the family build, the Bastion (also its bay batteries)
                     return;
                 if (!Blocked(__instance, unit, out var what))
                     return;

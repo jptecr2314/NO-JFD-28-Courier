@@ -27,6 +27,23 @@ namespace Japensou.NuclearOption.CurrentDamage
         // soft limits and become a gentle nose-down correction past the hard limits. Nose-down commands and an
         // unloaded stick are never changed.
         internal const float LoadSoft = 2.0f, LoadHard = 2.5f, RateSoft = 4f, RateHard = 7f, AttitudeSoft = 20f, AttitudeHard = 30f;
+        // BG-280 Bastion return (owner, 30/11-01/12/2026): the Bastion flies the same family flight model with the same
+        // donor fly-by-wire (4 g, 0.35 rad/s pitch, 3 rad/s roll, read from both prefabs) and the same 400 t class. In the
+        // fixture the native AI rolled it to 75-92 deg in the landing pattern at ~730 km/h and lost it at 56 deg pitch
+        // (bastion-gunship-20261130-234847). The heavy-transport limits, the pull limiter, the climb-out flap schedule and
+        // the ground pilot therefore apply to the Bastion too. The Courier-only build (COURIER_ONLY) keeps the Courier alone.
+        internal const string CourierKey = "jp_superheavy_ground_test", BastionKey = "jp_bg280_bomber";
+        internal static bool InheritsCourier(Aircraft a)
+        {
+            string key = a != null && a.definition != null ? a.definition.jsonKey : null;
+            if (key == CourierKey) return true;
+#if COURIER_ONLY
+            return false;
+#else
+            return key == BastionKey; // the gunship key is a lookup alias of this definition
+#endif
+        }
+
         private static Type filterType;
         // Courier flight-assist filters adjusted so far (read by the private flight probe).
         internal static readonly List<Component> Assists = new List<Component>();
@@ -64,7 +81,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             {
                 var aircraft = dynamicsAircraft.GetValue(__instance) as Aircraft;
                 var body = dynamicsBody.GetValue(__instance) as Rigidbody;
-                if (aircraft == null || body == null || aircraft.definition == null || aircraft.definition.jsonKey != "jp_superheavy_ground_test")
+                if (body == null || !InheritsCourier(aircraft))
                     return;
                 Transform t = ((Component)__instance).transform;
                 float noseUpRate = -Vector3.Dot(body.angularVelocity, t.right); // rad/s
@@ -84,7 +101,7 @@ namespace Japensou.NuclearOption.CurrentDamage
         {
             try
             {
-                if (__0 == null || __0.definition == null || __0.definition.jsonKey != "jp_superheavy_ground_test")
+                if (!InheritsCourier(__0))
                     return;
                 foreach (var filter in __0.GetComponentsInChildren(filterType, true))
                 {
@@ -99,7 +116,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                     flyByWire.SetValue(filter, fbw); // also correct if FlyByWire is a struct
                     Assists.RemoveAll(x => x == null);
                     Assists.Add(filter);
-                    CurrentAirframeDamagePlugin.Log.LogInfo($"Courier handling: flight assist {before:F1} g -> {GLimit} g, pitch {PitchRate} rad/s, roll {RollRate} rad/s x {RollTightness}, alpha {AlphaLimit} deg.");
+                    CurrentAirframeDamagePlugin.Log.LogInfo($"Courier handling ({__0.definition.jsonKey}): flight assist {before:F1} g -> {GLimit} g, pitch {PitchRate} rad/s, roll {RollRate} rad/s x {RollTightness}, alpha {AlphaLimit} deg.");
                 }
             }
             catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier handling: " + e.Message); }

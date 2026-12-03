@@ -131,9 +131,12 @@ namespace Japensou.NuclearOption.CurrentDamage
         {
             h.CreateClassProcessor(typeof(TaxiControl)).Patch();
             h.CreateClassProcessor(typeof(TakeoffControl)).Patch();
+            h.CreateClassProcessor(typeof(LandingEnvelope)).Patch();
+            BastionFinalApproach.Install(h);
+            CurrentAirframeDamagePlugin.Log.LogInfo("Courier AI envelope: landing-state limits installed (bank 30/35/20 deg, sink 15/10/8 m/s, climb 15/6 m/s, nose 12/10 deg, floor 350/250 m with 4-12 s terrain look-ahead (approach: 60 m over rising ground at any height), approach bank 30 deg above 150 m, approach stall guard 95% of the weight-adjusted landing speed, pattern 135/100 m/s, approach 115 m/s and 112% of landing speed below 200 m, 15 deg bank while sinking past 8 m/s).");
         }
 
-        private static bool IsCourier(Aircraft a) => a != null && a.definition != null && a.definition.jsonKey == "jp_superheavy_ground_test";
+        private static bool IsCourier(Aircraft a) => CourierHandling.InheritsCourier(a); // Courier and, in the family build, the Bastion (gear measured per aircraft)
 
         private static State For(Aircraft aircraft)
         {
@@ -563,6 +566,376 @@ namespace Japensou.NuclearOption.CurrentDamage
                 if (!wheels) c.yaw = Mathf.Clamp(c.yaw, -.3f, .3f);
                 Log(a, s, wheels ? "rotation" : "initial-climb", goal, offset, alpha);
             }
+        }
+
+        // AI circuit and approach envelope (owner, 02/12/2026: "Arruma a questão do ... pouso"). The native landing state
+        // flies the pattern with AutoAim tuned for fighters: measured on the Bastion (old engines and GE-87 alike) it
+        // rolled to 75 deg, pitched to -22 deg and spiralled from 1.5 km to the ground at 93 m/s sink and 870 km/h
+        // ("Joining Pattern"), and on approach it oscillated +22/-31 deg (Courier baseline 01/12). Every decision
+        // (airbase, runway, modes, aim points, gear, flare, touchdown) stays native; afterwards the family gets limits on
+        // bank, sink rate, nose-down attitude and pattern speed. Inputs are only replaced while a limit is reached.
+        private static readonly System.Reflection.FieldInfo LandingModeField = AccessTools.Field(typeof(AIPilotLandingState), "landingMode");
+
+        private sealed class Envelope { internal string Mode; internal int Bank, Sink, Speed; internal float NextLog; }
+        private static readonly ConditionalWeakTable<Aircraft, Envelope> Envelopes = new ConditionalWeakTable<Aircraft, Envelope>();
+
+        [HarmonyPatch(typeof(AIPilotLandingState), "FixedUpdateState")]
+        private static class LandingEnvelope
+        {
+            private static readonly System.Reflection.FieldInfo AdjustedLandingSpeedField = AccessTools.Field(typeof(AIPilotLandingState), "adjustedLandingSpeed");
+            // Highest ground 4-12 s ahead relative to the ground under the aircraft, and the lowest clearance there.
+            private static float GroundRiseAhead(Aircraft a, float agl, out float clearance)
+            {
+                Vector3 p = a.rb.position, v = a.rb.velocity;
+                float below = p.y - agl, rise = float.NegativeInfinity; clearance = float.MaxValue;
+                for (int i = 1; i <= 3; i++)
+                {
+                    Vector3 q = p + v * (4f * i);
+                    if (Physics.Raycast(q + Vector3.up * 3000f, Vector3.down, out RaycastHit hit, 6000f, ~0, QueryTriggerInteraction.Ignore))
+                    { rise = Mathf.Max(rise, hit.point.y - below); clearance = Mathf.Min(clearance, q.y - hit.point.y); }
+                }
+                return rise;
+            }
+            private static float ClearanceAhead(Aircraft a, int steps = 3)
+            {
+                Vector3 p = a.rb.position, v = a.rb.velocity;
+                float best = float.MaxValue;
+                for (int i = 1; i <= steps; i++)
+                {
+                    Vector3 q = p + v * (4f * i);
+                    if (Physics.Raycast(q + Vector3.up * 3000f, Vector3.down, out RaycastHit hit, 6000f, ~0, QueryTriggerInteraction.Ignore))
+                        best = Mathf.Min(best, q.y - hit.point.y);
+                }
+                return best;
+            }
+
+            private static void Postfix(AIPilotLandingState __instance)
+            {
+                try { Run(__instance); }
+                catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier AI envelope: " + e.Message); }
+            }
+
+            private static void Run(AIPilotLandingState state)
+            {
+                var a = Owner(state);
+                if (!IsCourier(a) || a.rb == null || a.disabled || !a.LocalSim) return;
+                string mode = LandingModeField?.GetValue(state)?.ToString() ?? "";
+                bool pattern = mode == "Joining_Pattern" || mode == "Turning_to_Final" || mode == "Aborting_Landing";
+                bool approach = mode == "Stabilized_Approach";
+                var e = Envelopes.GetOrCreateValue(a);
+                if (e.Mode != mode)
+                {
+                    if (e.Mode != null && (e.Bank + e.Sink + e.Speed) > 0)
+                        CurrentAirframeDamagePlugin.Log.LogInfo($"Courier AI envelope: {e.Mode} held bank {e.Bank}, sink {e.Sink}, speed {e.Speed} frames.");
+                    e.Mode = mode; e.Bank = e.Sink = e.Speed = 0;
+                }
+                if (BastionFinalApproach.Fly(a, state, mode)) return;
+                if (!pattern && !approach) return;
+                float agl = a.radarAlt;
+                if (approach && agl < 25f) return; // flare and touchdown stay native
+                // Terrain ahead: radar altitude only sees the ground below; c8 entered the final turn at 221 m AGL and
+                // 487 km/h and struck a rising ridge 4 s later (engine 3, right wingtip). The pattern uses the lowest
+                // clearance along the next 4-12 s of the flight path.
+                if (pattern) agl = Mathf.Min(agl, ClearanceAhead(a));
+                // Approach: c10 bomber descended at -11 m/s and 33 deg bank to 55 m over rising ground short of the
+                // runway and the outer engine struck the slope (the whole airframe failed from that impulse, then the
+                // native 12% detached-parts rule ejected). Above 40 m the approach keeps 30 m over the ground 4-8 s ahead.
+                float approachFloorDemand = float.NegativeInfinity;
+                // c12: 40 km out on the long native glideslope the ground rose ~7 m/s under a +5..8 m/s climb, and the
+                // approach climb limit (6 m/s) held it into the slope at 32 m. Rising ground ahead (more than 10 m above
+                // the ground below, so the flat runway never triggers it) now demands a climb at any height.
+                if (approach)
+                {
+                    float rise = GroundRiseAhead(a, agl, out float ahead);
+                    if (rise > 10f && ahead < 60f) approachFloorDemand = Mathf.Min(12f, (60f - ahead) * .2f);
+                }
+                var c = a.GetInputs();
+                var rb = a.rb;
+                float v = a.speed, vs = rb.velocity.y, att = Attitude(a);
+                // Bank: the bench's measured convention (atan2(right.y, up.y); roll input (bank - target) * 0.9 + local z rate * 0.5).
+                var up = a.transform.up; var right = a.transform.right;
+                float bank = Mathf.Atan2(right.y, up.y);
+                // Final turn: the native plan assumes the 1500 m turning radius of the parameters; 35 deg at <= 100 m/s
+                // gives ~1460 m (at 30 deg and 115 m/s it needed ~2300 m and circled the final turn for 20 min, c7).
+                // Approach: 20 deg everywhere kept c9 circling 384 s without aligning (the native alignment needs ~25-30 deg);
+                // the tighter limit applies only below 150 m.
+                // c13: descending at -11..-14 m/s with 30-38 deg in the approach spiralled into the ground; while the sink
+                // exceeds 8 m/s the approach bank comes down to 15 deg to give the lift back to the vertical.
+                float bankLimit = (approach ? (rb.velocity.y < -8f ? 15f : agl > 150f ? 30f : 20f) : mode == "Turning_to_Final" ? 35f : 30f) * Mathf.Deg2Rad;
+                if (Mathf.Abs(bank) > bankLimit)
+                {
+                    var ang = Quaternion.Inverse(a.transform.rotation) * rb.angularVelocity;
+                    float target = Mathf.Sign(bank) * bankLimit;
+                    // c10: the .9 gain clamped at .6 held only ~10% of the approach frames against the native roll
+                    // command (33 deg at 55 m against a 20 deg limit).
+                    c.roll = Mathf.Clamp((bank - target) * 2f + ang.z * .6f, -1f, 1f);
+                    e.Bank++;
+                }
+                // Sink rate and nose-down attitude: an attitude hold that raises the nose; the native command is kept
+                // whenever it already asks for more nose-up (negative native pitch raises the nose).
+                float vsMin = approach ? -8f : (agl > 600f ? -15f : -10f);
+                // Height floor: after take-off the native pattern was flown at 80-90 m AGL and 500 km/h, and the final
+                // turn started from 48 m (then pitched to +22 deg to climb to the glideslope). Below the floor the
+                // sink limit becomes a climb demand.
+                float floor = mode == "Joining_Pattern" || mode == "Aborting_Landing" ? 350f : mode == "Turning_to_Final" ? 250f : 0f;
+                if (agl < floor) vsMin = Mathf.Max(vsMin, Mathf.Min(12f, (floor - agl) * .08f));
+                vsMin = Mathf.Max(vsMin, approachFloorDemand);
+                float attMin = approach ? -6f : -10f;
+                // Stall guard: the approach sink hold raised the nose until 248 km/h at 77 m (c8, already damaged).
+                // Relative to the native weight-adjusted landing speed (sqrt(mass/maxWeight) * landingSpeed): a fixed 72 m/s
+                // let the loaded 422 t bomber (c11) bleed to 273 km/h with full flaps, stall and drop a wing to 88 deg.
+                float vRef = AdjustedLandingSpeedField != null ? (float)AdjustedLandingSpeedField.GetValue(state) : 72f;
+                bool slow = approach && a.speed < Mathf.Max(60f, vRef * .95f);
+                if (slow) c.throttle = 1f;
+                if (!slow && (vs < vsMin || att < attMin))
+                {
+                    float goal = Mathf.Clamp(Mathf.Max(att + .6f * (vsMin - vs), attMin + 2f), attMin + 2f, 12f);
+                    float noseUp = .2f * (goal - att) - .12f * NoseUpRate(a);
+                    c.pitch = Mathf.Min(c.pitch, -Mathf.Clamp(noseUp, -.6f, 1f));
+                    e.Sink++;
+                }
+                // Nose-up: after a missed alignment the native final turn zoomed to +29 deg and 2 km (c7).
+float vsMax = approach ? 6f : 15f, attMax = approach ? 10f : 12f;
+                if (approachFloorDemand > 0f) { vsMax = Mathf.Max(vsMax, approachFloorDemand + 6f); attMax = 15f; }
+                if (vs > vsMax || att > attMax)
+                {
+                    float goal = Mathf.Clamp(Mathf.Min(att - .6f * (vs - vsMax), attMax - 2f), -4f, attMax - 2f);
+                    float noseUp = .2f * (goal - att) - .12f * NoseUpRate(a);
+                    c.pitch = Mathf.Max(c.pitch, -Mathf.Clamp(noseUp, -.6f, 1f));
+                    e.Sink++;
+                }
+                // Pattern speed: the native target is cornerSpeed + 2% of the distance (650+ km/h for the family) at
+                // full cruise throttle, which fed the dive.
+                // Approach: the native target adds 1.5% of the distance to the landing speed (550 km/h at touchdown in c13).
+                float vLand = AdjustedLandingSpeedField != null ? (float)AdjustedLandingSpeedField.GetValue(state) : 90f;
+                float cap = mode == "Joining_Pattern" ? 135f : mode == "Turning_to_Final" ? 100f
+                    : approach ? (agl < 200f ? Mathf.Max(vLand * 1.12f, 75f) : 115f) : float.MaxValue;
+                if (v > cap)
+                {
+                    c.throttle = Mathf.Min(c.throttle, Mathf.Clamp01(.3f - (v - cap) * .05f));
+                    e.Speed++;
+                }
+                if (Time.time >= e.NextLog && (e.Bank + e.Sink + e.Speed) > 0)
+                {
+                    e.NextLog = Time.time + 10f;
+                    CurrentAirframeDamagePlugin.Log.LogInfo($"Courier AI envelope ({a.definition?.jsonKey}): {mode} AGL {agl:F0} m, {v * 3.6f:F0} km/h, sink {vs:F1} m/s, pitch {att:F1}, bank {bank * Mathf.Rad2Deg:F0} deg; held bank {e.Bank}, sink {e.Sink}, speed {e.Speed} frames.");
+                }
+            }
+        }
+    }
+
+    // BG-280 Bastion final approach (owner, 02/12/2026: "Faz" the own approach controller). Candidates 8-14 limited the
+    // native landing state and still lost every landing: its join/final-turn/stabilised plan (AutoAim at a touchdown
+    // aimpoint, turns sized for fighters) never aligned the 300-420 t Bastion; it circled on "Stabilized Approach",
+    // then hit rising ground, stalled or touched down at 551 km/h. While a runway is reserved this flies the approach
+    // itself from the runway geometry (RunwayUsage start/direction) with the bench's proven attitude laws:
+    //  * Outbound: to a gate 16 km before the touchdown point and 5 km to the side, at >= 750 m over the threshold;
+    //  * Final: pursuit of the centreline 4 km ahead and a 3 deg glide path to the touchdown point (300 m in), gear
+    //    down from 3 km (owner 02/12: "10 km é muito"; the native SetGear is held until then), 1.3/1.2/1.08 x the native weight-adjusted landing speed; the native mode is set to
+    //    Stabilized_Approach inside 8 km so its runway reservation and touchdown detection run as usual;
+    //  * Flare below 40 m over the runway (c18 flared at 20 m and touched at -6.5 m/s: gear and wingtips broke; c19 at 50 m with power floated the whole runway), sink -0.05 x AGL (1.2-2.5 m/s, 2 m/s past 800 m), idle below 25 m; on Touched_Down (and taxi) everything is native again.
+    // Rising ground 4-20 s ahead (120 m clearance) always wins over the plan.
+    internal static class BastionFinalApproach
+    {
+        private sealed class Plan { internal string Phase = "Outbound"; internal float Side, SpeedI, VsBase, NextLog; internal bool Forced, Latched; internal float GearHoldUntil; internal float TurnSign; internal object Runway; internal Vector3 StartLocal, Dir; internal GlobalPosition StartGlobal; }
+        private static readonly ConditionalWeakTable<Aircraft, Plan> Plans = new ConditionalWeakTable<Aircraft, Plan>();
+        private static readonly System.Reflection.FieldInfo UsageField = AccessTools.Field(typeof(AIPilotLandingState), "runwayUsage");
+        private static readonly System.Reflection.FieldInfo LandingSpeedField = AccessTools.Field(typeof(AIPilotLandingState), "adjustedLandingSpeed");
+        private static readonly System.Reflection.MethodInfo SwitchModeMethod = AccessTools.Method(typeof(AIPilotLandingState), "SwitchMode");
+        private const float Gate = 16000f, GateSide = 5000f, Lead = 4000f, Glide = 3f, TouchdownIn = 300f;
+
+        internal static bool GearHeld(Aircraft a) => Applies(a) && Plans.TryGetValue(a, out var plan) && Time.time < plan.GearHoldUntil;
+        internal static bool SetGearPrefix(Aircraft __instance, bool __0) => !(__0 && GearHeld(__instance));
+        internal static void Install(Harmony h)
+        {
+            var m = AccessTools.Method(typeof(Aircraft), "SetGear", new[] { typeof(bool) });
+            if (m == null) { CurrentAirframeDamagePlugin.Log.LogWarning("Bastion approach: Aircraft.SetGear(bool) not found; gear follows the native approach."); return; }
+            h.Patch(m, prefix: new HarmonyMethod(typeof(BastionFinalApproach), nameof(SetGearPrefix)));
+        }
+
+        internal static bool Applies(Aircraft a) => a != null && a.definition != null && a.definition.jsonKey != null && a.definition.jsonKey.Contains("bg280");
+
+        private static float Heading(Vector3 v) => Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
+
+        private static float GroundAt(Vector3 q, out bool ok)
+        {
+            ok = Physics.Raycast(q + Vector3.up * 3000f, Vector3.down, out RaycastHit hit, 6000f, ~0, QueryTriggerInteraction.Ignore);
+            return ok ? hit.point.y : float.NegativeInfinity;
+        }
+
+        // Returns true when it flew this frame (the caller then skips the envelope).
+        internal static bool Fly(Aircraft a, AIPilotLandingState state, string mode)
+        {
+            if (!Applies(a) || UsageField == null) return false;
+            if (mode == "Touched_Down" || mode == "Vertical_Touchdown" || mode == "") return false;
+            Airbase.Runway.RunwayUsage usage;
+            try { usage = (Airbase.Runway.RunwayUsage)UsageField.GetValue(state); } catch { return false; }
+            if (usage.Runway == null) return false;
+            var plan = Plans.GetOrCreateValue(a);
+            // c15: the native SearchAirbase re-requests the runway every 10 s in Joining_Pattern and the reserved
+            // direction flipped each time (cross-track jumped from -4.5 to +5.4 km, gate swapped sides, 20 km orbit).
+            // c16: it also alternated between two runways. The plan keeps the first runway end and direction; only
+            // another airbase resets it.
+            if (!plan.Latched || !ReferenceEquals(plan.Runway, usage.Runway.airbase))
+            {
+                Transform st = usage.GetStart();
+                if (st == null) return false;
+                Vector3 d0 = usage.GetDirection(); d0.y = 0f;
+                if (d0.sqrMagnitude < .01f) return false;
+                plan.Dir = d0.normalized; plan.StartGlobal = st.position.ToGlobalPosition(); plan.Runway = usage.Runway.airbase; plan.Latched = true;
+                plan.Phase = "Outbound"; plan.Side = 0f;
+                CurrentAirframeDamagePlugin.Log.LogInfo($"Bastion approach: runway {usage.GetName()} latched, heading {Heading(plan.Dir):F0} deg.");
+            }
+            Vector3 startPos = plan.StartGlobal.ToLocalPosition();
+            Vector3 dir = plan.Dir;
+            var rb = a.rb; var c = a.GetInputs();
+            Vector3 p = rb.position, v = rb.velocity;
+            Vector3 right = Vector3.Cross(Vector3.up, dir);
+            Vector3 td = startPos + dir * TouchdownIn;
+            float s = Vector3.Dot(td - p, dir);               // along-track distance to touchdown (positive before it)
+            float xt = Vector3.Dot(p - td, right);            // cross-track (positive right of the centreline)
+            Vector3 hv = new Vector3(v.x, 0f, v.z);
+            float align = hv.sqrMagnitude > 1f ? Vector3.Angle(hv, dir) : 180f;
+            float speed = v.magnitude, vs = v.y, agl = a.radarAlt;
+            float vLand = LandingSpeedField != null ? Mathf.Max(60f, (float)LandingSpeedField.GetValue(state)) : 90f;
+
+            // phase
+            if (plan.Phase == "Outbound")
+            {
+                if (plan.Side == 0f) plan.Side = xt >= 0f ? 1f : -1f;
+                Vector3 gate = td - dir * Gate + right * plan.Side * GateSide;
+                float dGate = new Vector3(gate.x - p.x, 0f, gate.z - p.z).magnitude;
+                if (dGate < 2500f || (s > Gate * .8f && s < Gate * 1.6f && align < 70f && Mathf.Abs(xt) < GateSide * 1.5f)) plan.Phase = "Final";
+            }
+            else if (plan.Phase == "Final")
+            {
+                if (s < -1500f || (s > 3000f && align > 110f)) { plan.Phase = "Outbound"; plan.Side = 0f; plan.Forced = false; }
+                // c24 (bastion-c23-bomber-fullfuel, ~490 t): -6.6 m/s at 40 m left too little height to arrest the sink; the flare
+                // starts higher when sinking faster (8 s of sink, 40 to 60 m)
+                else if (s < 2500f && agl < Mathf.Clamp(-vs * 8f, 40f, 60f) && Mathf.Abs(xt) < 80f) plan.Phase = "Flare";
+            }
+            else if (plan.Phase == "Flare")
+            {
+                if (agl > 90f) plan.Phase = "Final";
+                // c27: c25 (~490 t) crossed the threshold at 46 m, floated 2.2 km at ~360 km/h and hit the far end; still
+                // airborne 1.3 km past the touchdown point (radar ~7 m on the wheels) means go around
+                // c28: 1.7 km (c25's 433 t touched at 1.7 km in and stopped on the runway)
+                else if (s < -1700f && agl > 14f) { plan.Phase = "Outbound"; plan.Side = 0f; plan.Forced = false; CurrentAirframeDamagePlugin.Log.LogInfo($"Bastion approach: go-around, still {agl:F0} m AGL {-s:F0} m past the touchdown point."); }
+            }
+
+            // lateral: target heading
+            float targetHeading;
+            float maxBank = 25f;
+            if (plan.Phase == "Outbound")
+            {
+                Vector3 gate = td - dir * Gate + right * plan.Side * GateSide;
+                targetHeading = Heading(gate - p);
+            }
+            else
+            {
+                Vector3 aim = td - dir * Mathf.Max(s - Lead, -3000f);
+                targetHeading = Heading(aim - p);
+                maxBank = s < 6000f ? 15f : 25f;
+                if (plan.Phase == "Flare") { targetHeading = Heading(dir); maxBank = 5f; }
+            }
+            float bank = Mathf.Atan2(a.transform.right.y, a.transform.up.y);
+            float err = Mathf.DeltaAngle(Heading(a.transform.forward), targetHeading);
+            // c16: with the gate behind, the error sat near +-180 deg and flipped sign every frame, so the bank target
+            // alternated +-25 deg and the aircraft flew straight away for 100 km. Keep the turn direction past 150 deg.
+            if (Mathf.Abs(err) > 150f && plan.TurnSign != 0f) err = plan.TurnSign * Mathf.Abs(err);
+            if (Mathf.Abs(err) > 20f) plan.TurnSign = Mathf.Sign(err); else plan.TurnSign = 0f;
+            // atan2(right.y, up.y) is positive with the right wing UP (a left bank): c17 weaved +-25 deg and flew away
+            // with the bank following the error. A heading error to the right (positive) needs a negative value.
+            float targetBank = -Mathf.Clamp(err * 1.2f, -maxBank, maxBank) * Mathf.Deg2Rad;
+            var ang = Quaternion.Inverse(a.transform.rotation) * rb.angularVelocity;
+            c.roll = Mathf.Clamp((bank - targetBank) * .9f + ang.z * .5f, -.6f, .6f);
+            c.yaw = 0f;
+
+            // vertical
+            float groundBelow = p.y - agl;
+            float thresholdY = startPos.y;
+            float targetVs;
+            if (plan.Phase == "Outbound")
+            {
+                float hold = Mathf.Max(thresholdY + 750f, groundBelow + 600f);
+                targetVs = Mathf.Clamp((hold - p.y) * .06f, -10f, 10f);
+            }
+            else if (plan.Phase == "Final")
+            {
+                float gsY = td.y + Mathf.Max(s, 0f) * Mathf.Tan(Glide * Mathf.Deg2Rad);
+                targetVs = Mathf.Clamp(-speed * Mathf.Sin(Glide * Mathf.Deg2Rad) + (gsY - p.y) * .08f, -10f, 6f);
+                // c24: high on the slope near the ground it dived at -8 m/s from 100 m; below 250 m the sink is capped
+                // (c25: -9 m/s at 250 m, -4.5 at 100, -3.3 at 60; c24's -(2 + 0.035 agl) still arrived at -5.9 m/s at 60 m),
+                // so a late correction lands a little longer instead
+                // c27: that cap sat under the slope's own sink at 490 t (100 m/s needs 5.2 m/s on 3 deg, the cap gave 4.5 at
+                // 100 m), so the heavy bomber could never get back on the slope and crossed the threshold at 46 m (c25);
+                // now the slope's sink plus up to 2 m/s of correction
+                if (agl < 250f) targetVs = Mathf.Max(targetVs, -(speed * Mathf.Sin(Glide * Mathf.Deg2Rad) + Mathf.Min(agl * .02f, 2f)));
+            }
+            // c27: c25 (433 t) kept the 2 m/s floor down to the wheels and, with the pitch lagging, touched at -4.5 m/s; the
+            // floor now ends at 15 m
+            // c28: c27 (~490 t) crossed at ~37 m radar after the entry balloon and, at -1.5..-2 m/s, was still at 19 m 1.3 km in
+            // (two go-arounds, no landing); sink now 0.15 m/s per metre of wheel height (radar ~7 m on the wheels), 1.5 to 3.5 m/s
+            else targetVs = -Mathf.Clamp((agl - 7f) * .15f, 1.5f, 3.5f);
+            // terrain: rising ground ahead always wins (not over the runway itself)
+            float clearance = float.MaxValue, rise = float.NegativeInfinity;
+            for (int i = 1; i <= 5; i++)
+            {
+                Vector3 q = p + v * (4f * i);
+                float g = GroundAt(q, out bool ok);
+                if (ok) { clearance = Mathf.Min(clearance, q.y - g); rise = Mathf.Max(rise, g - groundBelow); }
+            }
+            bool overRunway = s < 3000f && s > -2500f && Mathf.Abs(xt) < 150f;
+            // c27: c25 at 3.7 km on final, lined up 215 m high, took the descent to the runway for terrain (clearance 114 m) and
+            // climbed 50 m, then reached the threshold at 46 m; lined up within 6 km only a 40 m clearance counts
+            bool onFinal = plan.Phase != "Outbound" && s < 6000f && Mathf.Abs(xt) < 300f;
+            bool terrain = !overRunway && clearance < (onFinal ? 40f : 120f) && rise > 5f;
+            if (terrain) targetVs = Mathf.Max(targetVs, Mathf.Min(15f, (120f - clearance) * .2f + 4f));
+            if (!overRunway && agl < 120f && plan.Phase != "Flare" && targetVs < 0f && s > 6000f) targetVs = Mathf.Max(targetVs, 2f);
+
+            float pitch = Mathf.Asin(Mathf.Clamp(a.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float dt = Time.fixedDeltaTime;
+            plan.VsBase = Mathf.Clamp(plan.VsBase + (targetVs - vs) * .4f * dt, -3f, 8f);
+            float maxPitch = plan.Phase == "Flare" ? 8f : 12f;
+            float targetPitch = Mathf.Clamp(plan.VsBase + 2f + (targetVs - vs) * (plan.Phase == "Flare" ? .7f : .5f), -8f, maxPitch); // c24 .9 (490 t touched at -4.8 m/s with .5); c25 .7: .9 levelled off at 36 m
+            c.pitch = plan.Phase == "Flare" ? -Mathf.Clamp((targetPitch - pitch) * .055f, -.5f, .5f) : -Mathf.Clamp((targetPitch - pitch) * .04f, -.4f, .4f); // negative stick raises the nose (measured)
+
+            // speed
+            float vTarget = plan.Phase == "Outbound" ? 115f
+                : plan.Phase == "Final" ? (s > 8000f ? Mathf.Max(vLand * 1.3f, 95f) : s > 3000f ? vLand * 1.2f : vLand * 1.08f)
+                : vLand * 1.02f;
+            plan.SpeedI = Mathf.Clamp(plan.SpeedI + (vTarget - speed) * .01f * dt, -.3f, .3f);
+            c.throttle = Mathf.Clamp(.45f + (vTarget - speed) * .08f + plan.SpeedI, 0f, 1f);
+            // c19 floated 3 km at 30 m with the speed loop adding power above the landing speed; c24 (~490 t) held 0.3 while 60 km/h
+            // under it, sank at -6 m/s from 30 m and the nose gear gave way. Power only below the landing speed, idle under 15 m.
+            // c27: radar reads ~7 m on the wheels; c25 cut power at 15 m and dropped from 18 m to the ground at -5..-8 m/s, so idle only in the last ~3 m
+            if (plan.Phase == "Flare") c.throttle = agl < 10f ? 0f : speed > vLand ? Mathf.Min(c.throttle, .3f) : c.throttle;
+            if (terrain) c.throttle = 1f;
+
+            // native bookkeeping: gear and the stabilised mode (runway reservation, touchdown detection)
+            // The native Stabilized_Approach lowers the gear on its first frame (IL: gearState == 1 -> SetGear(true)), and it
+            // enters that mode by itself around 14 km. The owner asked for the gear at 3 km (02/12: "10 km é muito"), so
+            // SetGear(true) is refused while this plan is active and the touchdown point is still more than 3 km ahead.
+            plan.GearHoldUntil = s > 3000f && plan.Phase != "Flare" ? Time.time + .5f : 0f;
+            if (plan.Phase != "Outbound" && s < 3000f) { try { if ((int)a.gearState == 1) a.SetGear(true); } catch { } } // as the native approach: only from the retracted state
+            if (plan.Phase != "Outbound" && s < 8000f && align < 25f && mode != "Stabilized_Approach" && SwitchModeMethod != null)
+            {
+                try
+                {
+                    var t = SwitchModeMethod.GetParameters()[0].ParameterType;
+                    SwitchModeMethod.Invoke(state, new object[] { Enum.Parse(t, "Stabilized_Approach") });
+                    plan.Forced = true;
+                }
+                catch (Exception ex) { CurrentAirframeDamagePlugin.Log.LogWarning("Bastion approach: SwitchMode failed: " + ex.Message); }
+            }
+
+            if (Time.time >= plan.NextLog)
+            {
+                plan.NextLog = Time.time + 5f;
+                CurrentAirframeDamagePlugin.Log.LogInfo($"Bastion approach: {plan.Phase} (native {mode}) s {s:F0} m, xt {xt:F0} m, align {align:F0} deg, AGL {agl:F0} m, " +
+                    $"{speed * 3.6f:F0}/{vTarget * 3.6f:F0} km/h, vs {vs:F1}/{targetVs:F1} m/s, pitch {pitch:F1}/{targetPitch:F1}, bank {bank * Mathf.Rad2Deg:F0}/{targetBank * Mathf.Rad2Deg:F0} deg, clearance {Mathf.Min(clearance, 9999f):F0} m{(terrain ? " TERRAIN" : "")}.");
+            }
+            return true;
         }
     }
 }

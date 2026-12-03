@@ -50,6 +50,7 @@ namespace Japensou.NuclearOption.CurrentDamage
         private static MethodInfo setupMain,targetTextureMethod, feedTextureMethod, showMethod;
         private static FieldInfo feedName;
         private static CourierMenuAction[] page;
+        private static bool pageBastion; // the Bastion's cargo camera looks into its bomb bay
         private static RadialMenuAction[] stock;
         private static bool open;
         private static int openFrame;
@@ -110,7 +111,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             }
             // IsDown also refuses extra modifiers (Ctrl+".", Alt+"." stay free unless they are the configured key).
             if (MenuKey == KeyCode.None || !Shortcut.IsDown() || Typing()) return;
-            if (!GameManager.GetLocalAircraft(out var aircraft) || !CourierMfdPages.IsCourier(aircraft) || aircraft.disabled) return;
+            if (!GameManager.GetLocalAircraft(out var aircraft) || !CourierMfdPages.HasCourierCabin(aircraft) || aircraft.disabled) return;
             // The wheel only runs while its own object is live (the map screen, for one, switches it off).
             if (menu == null || !menu.isActiveAndEnabled || Convert.ToInt32(menuState.GetValue(menu)) != 0 || RadialMenuMain.IsInUse()) return;
             Open(menu);
@@ -125,7 +126,12 @@ namespace Japensou.NuclearOption.CurrentDamage
                 menu.OpenMenu();
                 if (menuAircraft.GetValue(menu) as Aircraft == null) { menuState.SetValue(menu, Enum.ToObject(menuState.FieldType, 0)); return false; }
                 stock = menuActions.GetValue(menu) as RadialMenuAction[];
-                if (page == null) page = BuildPage();
+                bool bastion = CourierMfdPages.IsBastion(menuAircraft.GetValue(menu) as Aircraft);
+                if (page == null || pageBastion != bastion)
+                {
+                    if (page != null) foreach (var old in page) if (old != null) UnityEngine.Object.Destroy(old);
+                    page = BuildPage(bastion); pageBastion = bastion;
+                }
                 // Appearance from a plain stock wedge (Eject is a red "caution" one).
                 RadialMenuAction template = null;
                 if (stock != null) foreach (var s in stock) if (s != null && !s.Caution && !(s is CourierMenuAction)) { template = s; break; }
@@ -163,7 +169,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             return selected != null && (selected.GetComponent<InputField>() != null || selected.GetComponent<TMPro.TMP_InputField>() != null);
         }
 
-        private static CourierMenuAction[] BuildPage()
+        private static CourierMenuAction[] BuildPage(bool bastion)
         {
             bool metric = PlayerSettings.unitSystem.ToString().IndexOf("Metric", StringComparison.OrdinalIgnoreCase) >= 0;
             float unit = metric ? 1000f : 1852f;
@@ -173,7 +179,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             {
                 Make("AUTO", "ADAPT CAMERA: AUTO (GEAR)", () => Camera == AdaptChoice.Auto, () => SetCamera(AdaptChoice.Auto)),
                 Make("TAXI", "ADAPT CAMERA: TAXI", () => Camera == AdaptChoice.Taxi, () => SetCamera(AdaptChoice.Taxi)),
-                Make("CARGO", "ADAPT CAMERA: CARGO BAY", () => Camera == AdaptChoice.Cargo, () => SetCamera(AdaptChoice.Cargo)),
+                Make(bastion ? "BAY" : "CARGO", bastion ? "ADAPT CAMERA: BOMB BAY" : "ADAPT CAMERA: CARGO BAY", () => Camera == AdaptChoice.Cargo, () => SetCamera(AdaptChoice.Cargo)),
                 Make("TARGET", "ADAPT CAMERA: TARGET (GAME CAMERA)", () => Camera == AdaptChoice.Target, () => SetCamera(AdaptChoice.Target)),
             };
             foreach (float s in steps)
@@ -284,7 +290,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             try
             {
                 var aircraft = CourierMfdPages.AircraftField.GetValue(__instance) as Aircraft;
-                if (!CourierMfdPages.IsCourier(aircraft)) return true;
+                if (!CourierMfdPages.HasCourierCabin(aircraft)) return true;
                 var displays = CourierMfdPages.DisplaysField.GetValue(__instance) as System.Collections.Generic.Dictionary<string, MeshRenderer>;
                 if (displays == null || !displays.TryGetValue("ADAPT", out var display)) return true;
 

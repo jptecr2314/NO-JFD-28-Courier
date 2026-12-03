@@ -59,6 +59,12 @@ namespace Japensou.NuclearOption.CurrentDamage
 
         private static void AfterMfdAttach(Aircraft __0)
         {
+            if (CourierMfdPages.IsBastion(__0))
+            {
+                try { BastionOverhead.Apply(__0); }
+                catch (Exception e) { CurrentAirframeDamagePlugin.Log.LogWarning("Bastion overhead console: " + e.Message); }
+                return;
+            }
             if (!IsCourier(__0)) return;
             CurrentAirframeDamagePlugin.Log.LogInfo("Courier screens: ceiling camera screens off; framed flank screens follow the landing gear.");
             // windscreen first: the backing is then built from the skin already opened in front of the glazing
@@ -152,7 +158,9 @@ namespace Japensou.NuclearOption.CurrentDamage
                 if (__instance == null) return;
                 if (mfdType != __instance.GetType()) Bind(__instance.GetType());
                 var aircraft = aircraftField.GetValue(__instance) as Aircraft;
-                if (!IsCourier(aircraft)) return;
+                // Owner, 03/12/2026, on the BG-280 Bastion cabin: "pode tirar essas telas q ficam em cima do parabrisas [...] as
+                // mesmas q foram removidas do courier". Same flank screens, same treatment; the windscreen work stays Courier-only.
+                if (!CourierMfdPages.HasCourierCabin(aircraft)) return;
                 var displays = displaysField.GetValue(__instance) as Dictionary<string, MeshRenderer>;
                 var feeds = feedsField.GetValue(__instance) as System.Collections.IList;
                 if (displays == null || feeds == null) return;
@@ -315,6 +323,75 @@ namespace Japensou.NuclearOption.CurrentDamage
                     if (self.enabled != on) self.enabled = on;
                 }
             }
+        }
+    }
+
+    // Owner, 03/12/2026, on the BG-280 Bastion cabin (screenshot of the ELEC / APU, FUEL 1 - 8, HYD / ICE panel): "outra coisa
+    // pra tirar, esses botões e seus suportes q ficam logo acima da cabeça do piloto, como no Courier". The Courier lost the
+    // same console in its cabin export (21/11) and got a liner panel over the opening (CourierPresentation.CabinCeilingFiller).
+    // The Bastion's bundle keeps it as one object, SHGT_Eject_Pilot (c24-overhead: rubber switches, lettering, brushed metal,
+    // dark trim support, leather, greige soffit and trim, every triangle within x +-0.54, y 9.31-10.46, z 26.43-28.21; the
+    // soffit spans exactly the Courier's opening). Its renderer keeps an empty copy of the mesh (no triangles), so nothing
+    // that re-enables renderers brings it back, and the Courier's panel closes the ceiling: same corners (the cabins share
+    // their coordinates: pilot eye (0, 8.92, 27.2) and the warning lenses in both), in the console's own greige liner
+    // darkened like the Courier's cabin. The other crew hatches (SHGT_Eject_Loadmaster / _FlightEngineer) stay.
+    internal static class BastionOverhead
+    {
+        private const string Console = "SHGT_Eject_Pilot";
+        private static readonly Vector3[] Corners = { new Vector3(-.48f, 10.08f, 26.48f), new Vector3(.48f, 10.08f, 26.48f), new Vector3(.48f, 9.29f, 28.09f), new Vector3(-.48f, 9.29f, 28.09f) };
+        private static readonly Color Liner = new Color(.18f, .19f, .20f, 1f);
+        private static readonly Dictionary<Mesh, Mesh> Emptied = new Dictionary<Mesh, Mesh>();
+        private static Material linerMaterial;
+
+        internal static void Apply(Aircraft aircraft)
+        {
+            var root = aircraft.transform;
+            var renderers = new List<MeshRenderer>(aircraft.GetComponentsInChildren<MeshRenderer>(true));
+            if (aircraft.partLookup != null) foreach (var part in aircraft.partLookup) if (part != null) renderers.AddRange(part.GetComponentsInChildren<MeshRenderer>(true));
+            MeshRenderer console = null;
+            foreach (var r in renderers) if (r != null && r.name == Console) { console = r; break; }
+            if (console == null) { CurrentAirframeDamagePlugin.Log.LogWarning("Bastion overhead console: " + Console + " not found; left as is."); return; }
+            if (console.transform.Find(Console + " | ceiling filler") != null) return;
+            var filter = console.GetComponent<MeshFilter>(); var source = filter != null ? filter.sharedMesh : null;
+            if (source == null) return;
+            Material greige = null;
+            foreach (var m in console.sharedMaterials) if (m != null && m.name.Contains("AcousticGreige")) { greige = m; break; }
+            if (!Emptied.TryGetValue(source, out var empty))
+            {
+                empty = UnityEngine.Object.Instantiate(source); empty.name = source.name + " (overhead console removed)";
+                for (int s = 0; s < empty.subMeshCount; s++) empty.SetTriangles(new int[0], s, false);
+                Emptied[source] = empty;
+            }
+            filter.sharedMesh = empty;
+            if (greige == null) { CurrentAirframeDamagePlugin.Log.LogWarning("Bastion overhead console: removed; liner material not found, ceiling left open."); return; }
+            if (linerMaterial == null)
+            {
+                linerMaterial = new Material(greige) { name = greige.name + " (Bastion ceiling)" };
+                if (linerMaterial.HasProperty("_BaseColor")) linerMaterial.SetColor("_BaseColor", Liner);
+                if (linerMaterial.HasProperty("_Color")) linerMaterial.SetColor("_Color", Liner);
+            }
+            // two-sided quad 1.5 cm above the liner plane, in the console renderer's space (it carries a 100x scale)
+            var normal = new Vector3(0f, 1f, .49f).normalized; var toHost = console.transform.worldToLocalMatrix * root.localToWorldMatrix;
+            var p = new Vector3[4]; for (int i = 0; i < 4; i++) p[i] = toHost.MultiplyPoint3x4(Corners[i] + normal * .015f);
+            var n = toHost.MultiplyVector(normal).normalized;
+            var mesh = new Mesh { name = "Bastion cabin ceiling filler" };
+            mesh.vertices = new[] { p[0], p[1], p[2], p[3], p[0], p[1], p[2], p[3] };
+            mesh.normals = new[] { -n, -n, -n, -n, n, n, n, n };
+            mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6 }; mesh.RecalculateBounds(); mesh.RecalculateTangents();
+            var go = new GameObject(Console + " | ceiling filler", typeof(MeshFilter), typeof(MeshRenderer));
+            go.layer = console.gameObject.layer; go.transform.SetParent(console.transform, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterial = linerMaterial; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<FollowEnabled>().Source = console;
+            CurrentAirframeDamagePlugin.Log.LogInfo($"Bastion overhead console: {Console} emptied ({source.subMeshCount} submeshes), ceiling closed with {linerMaterial.name}.");
+        }
+
+        // the filler shows only while the cabin object it replaces would (interior / exterior view switches)
+        private sealed class FollowEnabled : MonoBehaviour
+        {
+            internal Renderer Source; private Renderer own;
+            private void LateUpdate() { if (own == null) own = GetComponent<Renderer>(); if (Source != null && own != null && own.enabled != Source.enabled) own.enabled = Source.enabled; }
         }
     }
 }

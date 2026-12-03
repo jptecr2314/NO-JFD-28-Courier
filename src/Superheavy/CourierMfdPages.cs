@@ -71,13 +71,18 @@ namespace Japensou.NuclearOption.CurrentDamage
         }
 
         internal static bool IsCourier(Aircraft a) => a != null && a.definition != null && a.definition.jsonKey == "jp_superheavy_ground_test";
+        // Owner, 02/12/2026, on the Courier cabin for the BG-280 Bastion: "Eu quero q aplique, acho q só n precisa da parte do
+        // para-brisas". The Bastion carries the same family screens (SHGT_MFD_*), so the pages, the radial menu and the display
+        // brightness apply to both; the Courier-only cabin mesh work (bezel title, GE87 lenses) stays Courier-only.
+        internal static bool IsBastion(Aircraft a) => a != null && a.definition != null && a.definition.jsonKey == "jp_bg280_bomber";
+        internal static bool HasCourierCabin(Aircraft a) => IsCourier(a) || IsBastion(a);
 
-        private static bool SkipFamilyPage(object __instance) => !IsCourier(AircraftField.GetValue(__instance) as Aircraft);
+        private static bool SkipFamilyPage(object __instance) => !HasCourierCabin(AircraftField.GetValue(__instance) as Aircraft);
 
         private static CourierMfdDisplay Display(Component family, bool create)
         {
             var aircraft = AircraftField.GetValue(family) as Aircraft;
-            if (!IsCourier(aircraft) || aircraft.disabled) return null;
+            if (!HasCourierCabin(aircraft) || aircraft.disabled) return null;
             var display = aircraft.GetComponent<CourierMfdDisplay>();
             if (display == null && create) { display = aircraft.gameObject.AddComponent<CourierMfdDisplay>(); display.Bind(aircraft, family); }
             return display;
@@ -89,7 +94,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             {
                 if (__instance == null || !(bool)StartedField.GetValue(__instance)) return;
                 var aircraft = AircraftField.GetValue(__instance) as Aircraft;
-                if (!IsCourier(aircraft)) return;
+                if (!HasCourierCabin(aircraft)) return;
                 if (aircraft.disabled || aircraft.rb == null || !GameManager.GetLocalAircraft(out var local) || local != aircraft)
                 {
                     aircraft.GetComponent<CourierMfdDisplay>()?.Idle();
@@ -436,7 +441,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             float head = small ? 18 : 24;
             Box(r, "page lamp", -W / 2 + 24, H / 2 - head, 8, 8, green);
             Text(r, title, -W / 2 + 36 + 150, H / 2 - head, 300, 26, small ? 16 : 20, green, TextAlignmentOptions.Left);
-            Text(r, "JFD-28", W / 2 - 60, H / 2 - head, 90, 22, small ? 12 : 14, soft, TextAlignmentOptions.Right);
+            Text(r, CourierMfdPages.IsBastion(aircraft) ? "BG-280" : "JFD-28", W / 2 - 60, H / 2 - head, 90, 22, small ? 12 : 14, soft, TextAlignmentOptions.Right);
             Box(r, "header rule", 0, H / 2 - head * 1.75f, W - 34, 1.5f, dim);
 
             var descriptor = new RenderTextureDescriptor(Mathf.RoundToInt(W * 2), Mathf.RoundToInt(H * 2), RenderTextureFormat.ARGB32, 24) { msaaSamples = 4, useMipMap = true, autoGenerateMips = true };
@@ -801,6 +806,8 @@ namespace Japensou.NuclearOption.CurrentDamage
 
         // ---- CARGO
         private TMP_Text cargoLoads, cargoRamp, cargoAlt, cargoStation; private Image[] cargoRampEdges, cargoStationEdges;
+        private static readonly AccessTools.FieldRef<BayDoor, float> BayOpening = AccessTools.FieldRefAccess<BayDoor, float>("openAmount");
+        private BayDoor[] bayGates; private float bayGatesAt;
 
         private void BuildCargo(Page page)
         {
@@ -809,18 +816,36 @@ namespace Japensou.NuclearOption.CurrentDamage
             Frame(p, -170, 20, 250, 170, dim);
             cargoLoads = Text(p, "0", -170, 20, 240, 150, 110, green);
             float x = 150, w = 270;
-            cargoRamp = Field(p, "CARGO RAMP", x, 92, w, 66, 26, out cargoRampEdges);
+            // the Bastion has no cargo ramp: the same field shows its bomb-bay gates (native BayDoor SHGT_BombBayGate*)
+            bool bastion = CourierMfdPages.IsBastion(aircraft);
+            cargoRamp = Field(p, bastion ? "BOMB BAY" : "CARGO RAMP", x, 92, w, 66, 26, out cargoRampEdges);
             cargoAlt = Field(p, "RADAR ALTITUDE", x, 12, w, 66, 26, out _);
             cargoStation = Field(p, "STATION", x, -68, w, 66, 20, out cargoStationEdges);
-            Text(p, "RAMP AND RELEASE USE THE NATIVE CARGO CONTROLS", 0, -150, page.W - 60, 18, 13, soft);
+            Text(p, bastion ? "BAY AND RELEASE USE THE NATIVE CONTROLS" : "RAMP AND RELEASE USE THE NATIVE CARGO CONTROLS", 0, -150, page.W - 60, 18, 13, soft);
         }
 
         private void UpdateCargo()
         {
             int loads = aircraft.weaponStations.Where(s => s != null && s.Cargo).Sum(s => s.Ammo);
             cargoLoads.text = loads.ToString(CultureInfo.InvariantCulture);
-            var ramp = CourierMfdPages.RampField.GetValue(family) as CargoRamp; bool open = ramp != null && ramp.IsOpen();
-            cargoRamp.text = ramp == null ? "N/A" : open ? "OPEN" : "CLOSED"; Tint(cargoRamp, cargoRampEdges, open ? amber : green, open ? amber : dim);
+            if (CourierMfdPages.IsBastion(aircraft))
+            {
+                if (bayGates == null || Time.unscaledTime > bayGatesAt)
+                {
+                    bayGatesAt = Time.unscaledTime + 5f;
+                    bayGates = aircraft.GetComponentsInChildren<BayDoor>(true).Concat(aircraft.partLookup.Where(q => q != null).SelectMany(q => q.GetComponentsInChildren<BayDoor>(true)))
+                        .Distinct().Where(d => d != null && !(d is CargoRamp) && d.name.StartsWith("SHGT_BombBayGate", StringComparison.Ordinal)).ToArray();
+                }
+                float amount = bayGates.Length == 0 ? 0f : bayGates.Where(d => d != null).Select(d => BayOpening(d)).DefaultIfEmpty(0f).Max();
+                bool bayOpen = amount > .02f;
+                cargoRamp.text = bayGates.Length == 0 ? "N/A" : amount > .98f ? "OPEN" : bayOpen ? "MOVING" : "CLOSED";
+                Tint(cargoRamp, cargoRampEdges, bayOpen ? amber : green, bayOpen ? amber : dim);
+            }
+            else
+            {
+                var ramp = CourierMfdPages.RampField.GetValue(family) as CargoRamp; bool open = ramp != null && ramp.IsOpen();
+                cargoRamp.text = ramp == null ? "N/A" : open ? "OPEN" : "CLOSED"; Tint(cargoRamp, cargoRampEdges, open ? amber : green, open ? amber : dim);
+            }
             cargoAlt.text = Up(UnitConverter.AltitudeReading(Clearance));
             bool selected = aircraft.weaponManager?.currentWeaponStation?.Cargo == true;
             cargoStation.text = selected ? "CARGO SELECTED" : "SELECT CARGO"; Tint(cargoStation, cargoStationEdges, selected ? green : soft, selected ? green : dim);

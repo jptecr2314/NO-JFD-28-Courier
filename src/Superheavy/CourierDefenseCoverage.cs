@@ -27,7 +27,7 @@ namespace Japensou.NuclearOption.CurrentDamage
         private static bool Defense(Turret turret, out Aircraft aircraft)
         {
             aircraft = turret.GetAttachedUnit() as Aircraft;
-            if (aircraft == null || aircraft.definition == null || aircraft.definition.jsonKey != "jp_superheavy_ground_test") return false;
+            if (!CourierHandling.InheritsCourier(aircraft)) return false; // Courier and, in the family build, the Bastion (same CIWS mounts)
             var gun = turret.GetWeapon() as Gun;
             return gun != null && gun.info != null && (gun.info.name == "SuperheavyCIWS35_Info" || gun.info.name == "SuperheavyCIWS20_Info");
         }

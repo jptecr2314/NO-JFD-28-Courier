@@ -122,6 +122,8 @@ namespace Japensou.NuclearOption.Superheavy
             internal int Order;
             internal bool Short;
             internal LiftLink[] LiftLinks = Array.Empty<LiftLink>();
+            internal FollowTrack[] Follow = Array.Empty<FollowTrack>();
+            internal StretchLink[] Stretch = Array.Empty<StretchLink>();
             internal float End => Poses.Length-1;
             internal bool Matches(float progress)
             {
@@ -137,6 +139,16 @@ namespace Japensou.NuclearOption.Superheavy
         private sealed class LiftLink
         {
             internal Transform Fixed, Moving, Rod;
+        }
+        // 10/11 battery art (BakeBastionBatteryArt): deploy-driven parts sampled from the Blender rig, and links that
+        // keep their two anchors joined while the native turret aims. Data only; never gates fire or gear.
+        private sealed class FollowTrack
+        {
+            internal Transform Target; internal bool Rotate; internal Vector3[] Positions; internal Quaternion[] Rotations;
+        }
+        private sealed class StretchLink
+        {
+            internal Transform Link, A, B; internal float Extra, Reference;
         }
 
         internal static void Install(Harmony harmony, ManualLogSource logger)
@@ -221,6 +233,7 @@ namespace Japensou.NuclearOption.Superheavy
                         links.Add(new LiftLink { Fixed = fixedAnchor, Moving = movingAnchor, Rod = rod });
                     }
                     module.LiftLinks = links.ToArray();
+                    if (!BindArt(module)) return;
                     modules.Add(module);
                     // Newly spawned authored rigs start stowed. Existing rigs
                     // keep progress on rebind; repair never teleports a cradle.
@@ -256,6 +269,45 @@ namespace Japensou.NuclearOption.Superheavy
             Park(true);
             log?.LogInfo("BG retractable battery rig bound: "+modules.Count+" authored modules; no legacy mounts changed.");
         }
+        private bool BindArt(Module module)
+        {
+            var root = module.Marker.parent; var follow = new List<FollowTrack>(); var stretch = new List<StretchLink>();
+            foreach (Transform data in module.Marker)
+            {
+                var parts = data.name.Split('|');
+                if (parts[0] == "SHGT_FollowTrack")
+                {
+                    var target = parts.Length == 3 ? root.Find(parts[2]) : null;
+                    if (target == null || data.childCount < 2 || (parts[1] != "P" && parts[1] != "PR")) { Fail("invalid battery follower track " + data.name); return false; }
+                    var samples = data.Cast<Transform>().ToArray();
+                    if (samples.Any(x => !Finite(x.localPosition) || !Finite(x.localRotation))) { Fail("invalid battery follower samples " + data.name); return false; }
+                    follow.Add(new FollowTrack { Target = target, Rotate = parts[1] == "PR", Positions = samples.Select(x => x.localPosition).ToArray(), Rotations = samples.Select(x => x.localRotation).ToArray() });
+                }
+                else if (parts[0] == "SHGT_LinkTrack")
+                {
+                    float extra = 0f, reference = 0f;
+                    var link = parts.Length == 6 ? root.Find(parts[3]) : null; var a = link == null ? null : root.Find(parts[4]); var b = a == null ? null : root.Find(parts[5]);
+                    if (b == null || !float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out extra) ||
+                        !float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out reference) || reference <= .0001f)
+                    { Fail("invalid battery link track " + data.name); return false; }
+                    stretch.Add(new StretchLink { Link = link, A = a, B = b, Extra = extra, Reference = reference });
+                }
+            }
+            module.Follow = follow.ToArray(); module.Stretch = stretch.ToArray();
+            return true;
+        }
+        private static void UpdateStretch(Module m)
+        {
+            foreach (var s in m.Stretch)
+            {
+                if (s.Link == null || s.A == null || s.B == null) continue;
+                var delta = s.B.position - s.A.position; float length = delta.magnitude;
+                s.Link.position = s.A.position;
+                if (length > .0001f) s.Link.rotation = Quaternion.LookRotation(delta, Mathf.Abs(Vector3.Dot(delta / length, s.A.up)) > .995f ? s.A.forward : s.A.up);
+                var scale = s.Link.localScale; scale.z = (length + s.Extra) / s.Reference; s.Link.localScale = scale;
+            }
+        }
+        private void LateUpdate() { foreach (var m in modules) if (m.Stretch.Length > 0) UpdateStretch(m); }
         private static bool Finite(Vector3 v) => !(float.IsNaN(v.x)||float.IsNaN(v.y)||float.IsNaN(v.z)||
             float.IsInfinity(v.x)||float.IsInfinity(v.y)||float.IsInfinity(v.z));
         private static bool Finite(Quaternion q) => Finite(new Vector3(q.x,q.y,q.z)) && !float.IsNaN(q.w) && !float.IsInfinity(q.w) &&
@@ -379,6 +431,15 @@ namespace Japensou.NuclearOption.Superheavy
                 link.Rod.localRotation = Quaternion.FromToRotation(Vector3.up, delta / length);
                 var scale = link.Rod.localScale; scale.y = length; link.Rod.localScale = scale;
             }
+            float u = Mathf.Clamp01(progress / Mathf.Max(.0001f, m.End));
+            foreach (var f in m.Follow)
+            {
+                if (f.Target == null) continue;
+                float x = u * (f.Positions.Length - 1); int i = Mathf.Min(f.Positions.Length - 2, Mathf.FloorToInt(x)); float w = x - i;
+                f.Target.localPosition = Vector3.Lerp(f.Positions[i], f.Positions[i + 1], w);
+                if (f.Rotate) f.Target.localRotation = Quaternion.Slerp(f.Rotations[i], f.Rotations[i + 1], w);
+            }
+            UpdateStretch(m);
         }
         private static void Move(Module m,bool deploy,float seconds)
         {

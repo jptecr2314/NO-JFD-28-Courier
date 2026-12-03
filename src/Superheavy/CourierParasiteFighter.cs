@@ -176,7 +176,7 @@ namespace Japensou.NuclearOption.CurrentDamage
 
         private static void AddHost(Aircraft a)
         {
-            if (a == null || !CourierMfdPages.IsCourier(a) || a.GetComponent<CourierDorsalFighterHost>() != null) return;
+            if (a == null || !CourierMfdPages.HasCourierCabin(a) || a.GetComponent<CourierDorsalFighterHost>() != null) return;
             a.gameObject.AddComponent<CourierDorsalFighterHost>();
         }
 
@@ -199,7 +199,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             info.name = mountKey; info.hideFlags = HideFlags.DontUnloadUnusedAsset;
             info.weaponName = def.unitName + " (dorsal)";
             info.shortName = ShortName(def);
-            info.description = "AI " + def.unitName + " carried on the Courier's back. Fire to raise it on the cradle and launch it (above 150 m, faster than 320 km/h); it joins the fight on its own. Re-armed at a friendly base.";
+            info.description = "AI " + def.unitName + " carried on the back. Fire to raise it on the cradle and launch it (above 150 m, faster than 320 km/h); it joins the fight on its own. Re-armed at a friendly base.";
             info.weaponIcon = icon != null ? icon : def.mapIcon;
             info.weaponPrefab = prefab;
             info.fireInterval = 2f;
@@ -443,6 +443,10 @@ namespace Japensou.NuclearOption.CurrentDamage
     {
         public string fighterKey;
         private const float MountZ = 2f, Clearance = .3f, Lift = 2.2f, LiftTime = 1.6f;
+        // Owner, 02/12/2026, dorsal fighter on the BG-280 Bastion: "adiciona". Its own station between the dorsal turrets
+        // and over the centre of mass (DORSAL probe on candidate 23); the Courier keeps 2 m.
+        private const float BastionMountZ = .5f; // dorsal turrets at z +10 and -12 (prefab); the FS-20 model spans -11..+8 m about its root
+        private float Z => CourierMfdPages.IsBastion(carrier) ? BastionMountZ : MountZ;
         private AircraftDefinition definition;
         private Aircraft carrier;
         private GameObject model;
@@ -581,7 +585,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             for (float x = bounds.min.x; x <= bounds.max.x + .01f; x += 1f)
                 for (float z = bounds.min.z; z <= bounds.max.z + .01f; z += 1f)
                 {
-                    var o = root.TransformPoint(new Vector3(x, 40f, MountZ + z));
+                    var o = root.TransformPoint(new Vector3(x, 40f, Z + z));
                     foreach (var h in Physics.RaycastAll(o, -root.up, 80f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                     {
                         if (!mine.Contains(h.collider)) continue;
@@ -590,7 +594,7 @@ namespace Japensou.NuclearOption.CurrentDamage
                     }
                 }
             if (top == float.MinValue || under == null) { CurrentAirframeDamagePlugin.Log.LogWarning("Courier dorsal fighter: back not found; no fighter."); Destroy(model); return false; }
-            var local = new Vector3(0f, top + Clearance - bounds.min.y, MountZ);
+            var local = new Vector3(0f, top + Clearance - bounds.min.y, Z);
             model.transform.SetParent(under.transform, true);
             model.transform.SetPositionAndRotation(root.TransformPoint(local), root.rotation);
             modelRest = model.transform.localPosition;
@@ -928,7 +932,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             if (strip == null) return;
             var previous = strip.Find(RowName);
             if (previous != null) { previous.gameObject.SetActive(false); previous.name = RowName + " (closing)"; Object.Destroy(previous.gameObject); }
-            if (GameManager.gameState != GameState.SinglePlayer || preview == null || !CourierMfdPages.IsCourier(preview) || style == null) return;
+            if (GameManager.gameState != GameState.SinglePlayer || preview == null || !CourierMfdPages.HasCourierCabin(preview) || style == null) return;
             if (!CourierParasiteFighter.BindConfig() || !CourierParasiteFighter.Available().Any()) return;
             var row = At(RowName, strip, 0f, 0f, 180f, 80f);
             var organizer = strip.Find("CourierCargoOrganizer");
@@ -952,7 +956,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             // dfstrip: the strip's HorizontalLayoutGroup force-expands every child, so flex 0 still left the buttons at
             // ~199 px. Off while the Courier is shown, the original value back for any other aircraft (same selector object).
             var group = strip.GetComponent<HorizontalLayoutGroup>();
-            bool courier = preview != null && CourierMfdPages.IsCourier(preview);
+            bool courier = preview != null && CourierMfdPages.HasCourierCabin(preview);
             if (group != null)
             {
                 if (!forceExpandSaved) { forceExpandOriginal = group.childForceExpandWidth; forceExpandSaved = true; }

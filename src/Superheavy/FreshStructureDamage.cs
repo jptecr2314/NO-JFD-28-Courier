@@ -41,7 +41,7 @@ namespace Japensou.NuclearOption.CurrentDamage
         }
         internal void Bind(NativePartitionController owner,Aircraft a)
         {
-            graph=owner;aircraft=a;paintChannel=a.GetComponent<OwnedAirframePaint>()?.Channel??0;if(owner.CourierRefit){courierVisuals=new CourierDamageVisuals(owner,paintChannel);return;}foreach(var meta in owner.Parts.Values.SelectMany(p=>p.GetComponentsInChildren<NativePartitionSurface>(true)).Distinct())surfaces.Add(new Surface{Meta=meta,Filter=meta.GetComponent<MeshFilter>(),Renderer=meta.GetComponent<MeshRenderer>(),Original=meta.Original?meta.Original:meta.GetComponent<MeshFilter>().sharedMesh});
+            graph=owner;aircraft=a;paintChannel=a.GetComponent<OwnedAirframePaint>()?.Channel??0;if(owner.BudgetedVisuals){courierVisuals=new CourierDamageVisuals(owner,paintChannel);return;}foreach(var meta in owner.Parts.Values.SelectMany(p=>p.GetComponentsInChildren<NativePartitionSurface>(true)).Distinct())surfaces.Add(new Surface{Meta=meta,Filter=meta.GetComponent<MeshFilter>(),Renderer=meta.GetComponent<MeshRenderer>(),Original=meta.Original?meta.Original:meta.GetComponent<MeshFilter>().sharedMesh});
         }
         public bool Exposed(string id)=>exposed.Contains(id)||(courierVisuals?.Exposed(id)??false)||surfaces.Any(s=>s.Meta&&s.Meta.PartId==id&&s.Operations.Count>0);
         private FreshPartProfile Profile(AeroPart p)=>NativePartitionIntegration.Assets[graph.SourceKey].Profiles.ById[p.GetComponent<NativePartitionPart>().Id];

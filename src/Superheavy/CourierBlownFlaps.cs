@@ -188,7 +188,10 @@ namespace Japensou.NuclearOption.CurrentDamage
             h.CreateClassProcessor(typeof(MfdContext)).Patch();
             h.CreateClassProcessor(typeof(MfdLabel)).Patch();
         }
-        private static bool IsCourier(Aircraft a)=>a!=null&&a.definition!=null&&a.definition.jsonKey=="jp_superheavy_ground_test";
+        // BG-280 Bastion (owner, 01/12/2026: "muda os motores"): the Bastion now carries the same GE-87 fixed-nozzle
+        // turbofans over the same flaps, so it loses the family vectoring and gets the blown flaps too (CourierHandling
+        // key rule: the COURIER_ONLY build keeps the Courier alone).
+        private static bool IsCourier(Aircraft a)=>CourierHandling.InheritsCourier(a);
 
         [HarmonyPatch] private static class NoVectoring
         {

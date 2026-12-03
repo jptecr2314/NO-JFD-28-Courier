@@ -1,13 +1,13 @@
 {
-  "aircraft": "JFD-28 Courier",
+  "aircraft": "JFD-28 Courier, BG-280 Bastion",
   "quality": "Balanced",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "gameVersion": "0.34.6",
   "files": [
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
       "name": "SuperheavyGroundPhysics.dll",
-      "sha256": "16B6151EB7B073AE1D838F73C7ABDBF10162D6CA443DA0513B6AB806BAABDB7F"
+      "sha256": "1C81AAD45F71C3FD64D57773AE573BA7F9751900D193703CDAC9D6C30CA1F719"
     },
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
@@ -17,12 +17,12 @@
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
       "name": "CurrentAirframeDamage.dll",
-      "sha256": "2D65939FF1823A4C313FE7A2CC7CEBD7CFCE89C956AD95549773CF9724429DA6"
+      "sha256": "F0EE37159A14C952012BFCF6E36E027D38B4BD5EB365CC13E12B5C29B2D07866"
     },
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
-      "name": "JFD-28 Courier_0.2.1.nobp",
-      "sha256": "AFBAC9BE0F81AE6F3A23FA0955320D5192B4ED804C2B0945CABA057CD24A9A3F"
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "1BAD3E1D1274DE286A190E34B50791F9E9412C11C5CE5204C59B5CA9A44DD659"
     },
     {
       "folder": "Type12RetroKit",
@@ -33,8 +33,11 @@
   "retroKitVersion": "0.4.1",
   "nativeReviews": [
     {
-      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Regression-20261202-215004",
+      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Regression-20261203-155930",
       "checks": [
+        {
+          "nativePaintExtraWaitSeconds": 0.0
+        },
         {
           "aircraft": "JFD-28 Courier",
           "quality": "Balanced",
@@ -53,7 +56,7 @@
         },
         {
           "rampReleasedAfterBothSupportsFail": true,
-          "rampSeparation": 5.129727,
+          "rampSeparation": 5.39433336,
           "rampRepairedWithSupports": true
         },
         {
@@ -67,15 +70,18 @@
           "physicalGearDebris": true,
           "visualWheelsFollowNativeDebris": true,
           "coreHp": 100.0,
-          "coordinatorPeakMs": 3.8185,
+          "coordinatorPeakMs": 3.5109,
           "gearOriginPairs": 7
         }
       ],
       "scope": "Native support-loss, authored gear animation, physical debris and ramp repair. This is not a frame-time benchmark."
     },
     {
-      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Flight-20261202-215039",
+      "folder": "D:\\Artifacts\\Superheavy\\courier-ge87-integration-20261120\\02-engines-unity\\native-Flight-20261203-160020",
       "checks": [
+        {
+          "nativePaintExtraWaitSeconds": 0.0
+        },
         {
           "aircraft": "JFD-28 Courier",
           "quality": "Balanced",
@@ -94,7 +100,7 @@
         },
         {
           "rampReleasedAfterBothSupportsFail": true,
-          "rampSeparation": 5.142358,
+          "rampSeparation": 5.28964949,
           "rampRepairedWithSupports": true
         },
         {
@@ -108,7 +114,7 @@
           "physicalGearDebris": true,
           "visualWheelsFollowNativeDebris": true,
           "coreHp": 100.0,
-          "coordinatorPeakMs": 3.9742,
+          "coordinatorPeakMs": 3.5097,
           "gearOriginPairs": 7
         }
       ],
@@ -202,7 +208,7 @@
   "hangarExit": true,
   "windowCabin": true,
   "scope": "Native single-player reviews and real-game single-player runs listed here. No multiplayer certification and no claim beyond the listed runs.",
-  "basedOn": "0.2.6 + low-speed contacts with the ground, the world and other aircraft answered as one rigid body with the energy charged to the touched sections (CourierContactCompliance), native impact damage against the attached mass (FreshStructureDamage). Family DLLs, data DLL, bundle and Retro Kit identical to 0.2.6.",
+  "basedOn": "0.2.7 + the BG-280 Bastion: one bundle with both aircraft, family runtime and damage runtime rebuilt without COURIER_ONLY (Bastion inherits the Courier's handling, ground AI, CIWS, damage visuals, contact response, cockpit and dorsal fighter; own AI final approach). The Courier model, liveries and loadouts are those of 0.2.7; data DLL and Retro Kit identical to 0.2.7.",
   "retroKitEvidence": [
     "Type12RetroKit 0.4.1: build-type12-retro.ps1 PASS (RetroIgnitionPolicyTests: 3 km lands, 6 km fuel-bound unsafe).",
     "Ignus (Terrain_naval) planner scan, fixture: 0.4.0 67/84 resolved (every 2.5 km case refused); 0.4.1 56/56 at 0.3/1.2/2.5/3.5 km AGL.",
@@ -210,11 +216,36 @@
     "Real flight over Ignus at 700 m AGL with 0.4.1: touchdown 1.0 m/s."
   ],
   "runtimeEvidence": [
-    "Native reviews on the final runtime: native-Regression-20261202-215004 and native-Flight-20261202-215039 PASS.",
-    "All probe runs use the native HDR capture path (NativeGameCapture). Evidence folders are under D:/Artifacts/Superheavy/courier-ge87-integration-20261120/02-engines-unity on the author PC.",
-    "Repro on 0.2.6 6AB4C75F, Courier rolled into a static wall at the left wingtip: 1.5 m/s tip and 2 more sections lost, 8 m/s 76 sections lost (flight-wtfront2-old-20261202-163318, flight-c26-front8-20261202-214925). Native impact load read 201 g on the 73 kg tip slat; the joint saw the whole airframe momentum (1.9 MN against 0.84 MN).",
-    "Ground and aircraft on 0.2.6: nacelle on the ground at 2 m/s, engine lost (flight-wtg2-old-20261202-205819); banked landing at 60 m/s, 8 sections (flight-wtgland-old-20261202-205924); wingtip against a parked Courier at 5 m/s, tips, 2 engines, a pylon (flight-c26-cc5-20261202-213004); nose against a parked Darkreach at 1.5 m/s, 4 nose sections (flight-c26-nose-20261202-213325).",
-    "Same cases on 2D65939F: nothing lost; worst 37 HP on the wingtip at 8 m/s against the wall, which turns the aircraft about the tip without passing through (flight-c28c-g2-20261202-213534 .. flight-c28c-front8-20261202-214639, flight-c28c-nose-20261202-214820, flight-c28c-nose5-20261202-214854).",
-    "AI leaving the HeavyHangar on 2D65939F: taxis at 17-26 km/h, hangar freed at 56 s, no exceptions (flight-hangarai-028-20261202-215114)."
-  ]
+    "Native reviews on the final runtime (Courier): native-Regression-20261203-155930 and native-Flight-20261203-160020 PASS.",
+    "All probe runs use the native HDR capture path (NativeGameCapture). Evidence folders are under D:/Artifacts/Superheavy on the author PC.",
+    "Bastion flights by the game AI on the final runtime, takeoff to touchdown, 0 parts lost: bastion-c29-gunship-20261203-160114 (30/57/155 mm fired, landed, 0 parts lost), bastion-c28-bomber-fullfuel-20261203-025009 (candidate-28), bastion-c28-bomber-20261203-025956 (candidate-28), bastion-c28-gunship-20261203-030953 (candidate-28).",
+    "Bastion cockpit (lenses, night lighting, MFD pages, radial menu, overhead panel removed): flight-c25-cklight-20261203-013114, flight-c26-cklight-20261203-014538, flight-c26-overhead-20261203-014510, flight-c24-mfd-20261203-004623, flight-c24-radial-20261203-004759.",
+    "Bastion dorsal FS-20 launched at 2870 m and 570 km/h, separated in 3 s, re-armed: flight-c24-parasite-20261203-005034.",
+    "AI Bastion leaving the HeavyHangar straight out, hangar freed at about 56 s: flight-c23-hangarai-20261202-235736.",
+    "Cockpit, dorsal-fighter and hangar runs used candidates 23 to 26; candidates 27 and 28 change only the Bastion landing controller (CourierGroundPilot). Candidate 29 removes the 203 mm option and counts 6 nuclear 155 mm shells per warhead; its bomber code path is unchanged from candidate 28."
+  ],
+  "bastion": {
+    "candidate": "D:/Build/Superheavy/bastion-return/candidate-29",
+    "nativeReviews": [
+      "native-Regression-20261203-155930",
+      "native-Flight-20261203-160020"
+    ],
+    "bastionFlights": [
+      "bastion-c29-gunship-20261203-160114 (30/57/155 mm fired, landed, 0 parts lost)",
+      "bastion-c28-bomber-fullfuel-20261203-025009 (candidate-28)",
+      "bastion-c28-bomber-20261203-025956 (candidate-28)",
+      "bastion-c28-gunship-20261203-030953 (candidate-28)"
+    ],
+    "bastionCockpit": [
+      "flight-c25-cklight-20261203-013114",
+      "flight-c26-cklight-20261203-014538",
+      "flight-c26-overhead-20261203-014510",
+      "flight-c24-mfd-20261203-004623",
+      "flight-c24-radial-20261203-004759"
+    ],
+    "dorsalFighter": "flight-c24-parasite-20261203-005034",
+    "hangarExit": "flight-c23-hangarai-20261202-235736",
+    "notes": "Cockpit, dorsal-fighter and hangar runs used candidates 23 to 26; candidates 27 and 28 change only the Bastion landing controller (CourierGroundPilot). Candidate 29 removes the 203 mm option and counts 6 nuclear 155 mm shells per warhead; its bomber code path is unchanged from candidate 28.",
+    "nuclearShells": "flight-c29-warheads4-20261203-161505 (no 203 mm option; 6 nuclear 155 mm shells = 1 warhead in GetCurrentWarheads and GetLoadoutFullWarheads; mount allowed with 1 warhead, refused with 0; ReturnWeapons gave back 1)"
+  }
 }

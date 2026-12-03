@@ -19,7 +19,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             h.CreateClassProcessor(typeof(WeaponsSpawned)).Patch();
         }
 
-        private static bool IsCourier(Aircraft a) => a != null && a.definition != null && a.definition.jsonKey == "jp_superheavy_ground_test";
+        private static bool IsCourier(Aircraft a) => CourierHandling.InheritsCourier(a); // the Bastion carries the same flank 20 mm set
 
         private static void Rename(WeaponManager manager)
         {

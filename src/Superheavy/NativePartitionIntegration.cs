@@ -317,6 +317,14 @@ namespace Japensou.NuclearOption.CurrentDamage
         public string SourceKey,SourceSha256,SpawnPath;public int RemovedLegacyRenderers,RemovedLegacyColliders;public float ExpectedDryMass;public bool Ready;public int RepairTransactions,DeferredRepairs,LeftTailLoadApplications,RightTailLoadApplications;public float LastRepairPoseError;
         public readonly Dictionary<string,AeroPart> Parts=new Dictionary<string,AeroPart>();
         internal bool CourierRefit=>SourceKey=="jp_superheavy_ground_test"&&NativePartitionIntegration.Assets.TryGetValue(SourceKey,out var asset)&&asset.Profiles.courierRefitVersion==1;
+        // BG-280 Bastion return (01/12/2026): the Bastion has no refit bake (no authored inertia, armour scaling or presentation
+        // data), but the Courier's budgeted visual backend is generic and falls back to its own 2 ms budget without presentation.
+        // The Bastion used the synchronous Fresh cut path: 469-541 ms detonation frames (bastion-gunship-20261130-234847).
+#if COURIER_ONLY
+        internal bool BudgetedVisuals=>CourierRefit;
+#else
+        internal bool BudgetedVisuals=>CourierRefit||SourceKey=="jp_bg280_bomber";
+#endif
         internal CourierPresentation Presentation;private CargoRamp[] cargoAccess;private BayDoor[] bayAccess;
         private static readonly FieldInfo DoorPhase=AccessTools.Field(typeof(BayDoor),"openAmount");
         internal bool InteriorAccessOpen=>cargoAccess!=null&&cargoAccess.Any(r=>r&&r.IsOpen())||bayAccess!=null&&bayAccess.Any(r=>r&&(float)DoorPhase.GetValue(r)>.05f);
@@ -332,7 +340,7 @@ namespace Japensou.NuclearOption.CurrentDamage
         public void RecordFailure(AeroPart part,string reason,float measured=0)
         {
             if(failureRecorded||repairing.Count>0)return;failureRecorded=true;var marker=part.GetComponent<NativePartitionPart>();
-            if(CourierRefit&&!CurrentAirframeDamagePlugin.DetailedFailureDiagnostics.Value){CurrentAirframeDamagePlugin.Log.LogDebug("First structural failure: "+marker.Id+" ("+reason+")");return;}
+            if(BudgetedVisuals&&!CurrentAirframeDamagePlugin.DetailedFailureDiagnostics.Value){CurrentAirframeDamagePlugin.Log.LogDebug("First structural failure: "+marker.Id+" ("+reason+")");return;}
             CurrentAirframeDamagePlugin.Log.LogWarning("OWN_FIRST_FAILURE "+JsonConvert.SerializeObject(new{aircraft=SourceKey,part=marker.Id,reason,time=Time.time,speed=aircraft.speed,radarAltitude=aircraft.radarAlt,velocity=aircraft.rb.velocity.ToString(),angularVelocity=aircraft.rb.angularVelocity.ToString(),hp=part.hitPoints,measured,marker.LastForce,marker.LastTorque,marker.ForceLimit,marker.TorqueLimit,mass=part.rb.mass,fieldMass=NativePartitionIntegration.Get(part,"mass"),inertia=part.rb.inertiaTensor.ToString(),position=part.rb.position.ToString(),partVelocity=part.rb.velocity.ToString(),aeroForce=marker.LastAeroForce.ToString(),collisionSize=marker.CollisionBounds.extents.ToString(),parent=part.transform.parent?part.transform.parent.name:null,inputs=aircraft.GetInputs()}));
         }
         private sealed class Pair {internal Collider A,B;internal UnitPart PA,PB;internal bool Ignored,Released,Waiting,ExternalA,ExternalB;internal float Grace;}
@@ -414,7 +422,8 @@ namespace Japensou.NuclearOption.CurrentDamage
             foreach(string id in Parts.Keys){var neighbors=new List<string>{id};string skin=id.Replace("LocalFrame | ","Shell | ");if(skin!=id&&Parts.ContainsKey(skin))neighbors.Add(skin);if(!id.Contains(" | "))neighbors.AddRange(rows.Values.Where(r=>r.parent==id&&(r.id.StartsWith("Shell | ")||r.id.StartsWith("LocalFrame | ")||r.id.StartsWith("Bay | "))).Select(r=>r.id));exposureNeighbors[id]=neighbors.Distinct().ToArray();}
             if(CourierRefit&&GetComponent<Japensou.NuclearOption.AirframeData.CourierPresentationData>() is var ownershipData&&ownershipData&&ownershipData.SectionAnimations!=null)
                 (GetComponent<CourierAssemblyOwnership>()??gameObject.AddComponent<CourierAssemblyOwnership>()).Bind(this);
-            if(CourierRefit)(GetComponent<CourierContactCompliance>()??gameObject.AddComponent<CourierContactCompliance>()).Bind(this);
+            // Family build (owner 02/12/2026, "Sim, começa"): the BG-280 Bastion is partitioned the same way (132 bodies) and broke its wingtips on a hard AI touchdown (bastion-c18), so it gets the 0.2.7 low-speed contact response too.
+            if(CourierRefit||SourceKey=="jp_bg280_bomber")(GetComponent<CourierContactCompliance>()??gameObject.AddComponent<CourierContactCompliance>()).Bind(this);
             Ready=true;ApplyConfiguredResistance();
         }
         private const float SkinPierceScale=64f,SkinBlastScale=30f,FramePierceScale=6f,FrameBlastScale=10f;
@@ -484,7 +493,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             var b=c.bounds;var actuator=owner?owner.GetComponent<NativePartitionActuator>():null;if(!actuator)return b;
             if(actuator.Kind=="bay"||actuator.Kind=="courier_bay"){var other=new Bounds(b.center+actuator.Reference.TransformVector(actuator.Travel),b.size);b.Encapsulate(other);}else b.Expand(12f);return b;
         }
-        private void LateUpdate(){if(Ready){CollisionPolicy();if(Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.1f;Refresh();}if(CourierRefit)Damage?.SyncVisibility();}}
+        private void LateUpdate(){if(Ready){CollisionPolicy();if(Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.1f;Refresh();}if(BudgetedVisuals)Damage?.SyncVisibility();}}
         private static readonly MethodInfo CheckAttachment=AccessTools.Method(typeof(AeroPart),"CheckAttachment");
         private void FixedUpdate()
         {

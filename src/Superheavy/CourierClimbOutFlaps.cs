@@ -46,7 +46,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             h.CreateClassProcessor(typeof(Schedule)).Patch();
         }
 
-        private static bool IsCourier(Aircraft a) => a != null && a.definition != null && a.definition.jsonKey == "jp_superheavy_ground_test";
+        private static bool IsCourier(Aircraft a) => CourierHandling.InheritsCourier(a); // Courier and, in the family build, the Bastion
 
         private static bool GearDown(Aircraft a) => a.gearState == LandingGear.GearState.LockedExtended ||
             a.gearState == LandingGear.GearState.Extending ||

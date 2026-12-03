@@ -1,10 +1,43 @@
-# JFD-28 Courier 0.2.7 [0.34.6]
+# JFD-28 Courier 0.3.0 [0.34.6]
 
-Courier-only distribution for Nuclear Option 0.34.6. **Balanced is fixed.**
-Bastion and the Performance/Detailed choices are not included. The Courier's
-turret options, cargo/weapon selectors and liveries remain.
+JFD-28 Courier and BG-280 Bastion for Nuclear Option 0.34.6, in one package.
+**Balanced is fixed**; the Performance/Detailed choices are not included. Both
+aircraft are picked from the same JFD/BG entry of the aircraft menu.
 
-## Features
+## BG-280 Bastion (new in 0.3.0)
+
+- Heavy bomber built on the Courier's airframe family, back as a variant of
+  this package. One aircraft with two loadout families, chosen in the game's
+  own loadout menus:
+  - Bomber: up to 420 GBM-500LR bombs carried as real bombs in the
+    forward-stowing bomb bay, AGM-99 missiles under the wings.
+  - Gunship: retractable batteries that rise out of the fuselage, a 30 mm
+    rotary cannon, a 57 mm side cannon and a 155 mm side howitzer (guided: it
+    fires only at a target). The 155 mm also has a nuclear shell option
+    (0.5 kt, 6 rounds); 6 nuclear shells use one warhead from the airbase.
+    There is no 203 mm battery.
+  - Both carry the Courier's 35 mm and 20 mm CIWS turrets.
+- Maximum takeoff weight 510 t: the full bomber with a full tank (about
+  501 t) can take off.
+- Eight GE-87-3-A engines in paired pods, as on the Courier, with blown flaps.
+- Everything the Courier learned in 0.2.x that fits a bomber: flight assist
+  limits, climb-out flaps, the AI ground handling (taxi, HeavyHangar exit,
+  takeoff run), CIWS coverage, gun interlock and smoke, damage visuals and the
+  low-speed contact response.
+- The game's AI flies and lands it. A dedicated final approach for the Bastion:
+  a wide pattern to a gate 16 km out, a 3 degree glide path, gear down at
+  3 km, a flare scaled to the height above the wheels and a go-around when it
+  is still in the air far down the runway.
+- The Courier's cockpit: the redesigned MFD pages (the cargo page shows the
+  bomb bay), the radial menu with the ADAPT camera (TAXI, BOMB BAY, TARGET),
+  brightness that follows the daylight, night panel flood and the MASTER WARN /
+  MASTER CAUTION lenses. The ceiling camera screens and the overhead panel
+  above the pilot's head are removed, as on the Courier.
+- Dorsal fighter: one AI FS-20 on its back, chosen in the "Dorsal Fighter"
+  panel and launched as on the Courier.
+- The nine liveries of the family.
+
+## Courier features
 
 
 - GE-87 configuration: eight GE-87-3-A engines in paired pods with three levels
@@ -29,6 +62,18 @@ turret options, cargo/weapon selectors and liveries remain.
 - The whole interior (flight deck, cargo bay, structure and ramp mechanisms)
   is drawn within 250 m of the camera, from any angle: through the windows,
   an open ramp or bay, and damage openings. Dark grey cabin finish.
+
+## Changes in 0.3.0
+
+- The BG-280 Bastion is back as the second aircraft of the package (see
+  above). The family runtime is rebuilt with the Bastion included; with the
+  Courier selected it behaves as in 0.2.7.
+- The Courier itself is unchanged: same model, liveries and loadouts as 0.2.7.
+- Tested in the game on the Bastion: takeoff and landing by the game's AI with
+  the full bomber and a full tank (about 500 t at takeoff), the light bomber
+  (433 t) and the gunship (246 t), all three landed with no part lost; every
+  gunship battery and both CIWS fired; dorsal fighter launched at 2,870 m and
+  570 km/h; the AI leaves the HeavyHangar straight out.
 
 ## Changes in 0.2.7
 
@@ -296,11 +341,16 @@ separately.
 - The Spearhead MBT was tested released in the air at 700 m above ground with the Retro Kit, and unloaded on the ground on a level runway; three Spearheads make the Courier about 324 t.
 - Damage appearance was measured with forced health levels; it was not re-checked with live fire in flight in this release.
 - The new sounds were checked by their sources, clips and 2D/3D state in the game, not judged by ear.
+- BG-280 Bastion landings by the game's AI touch down firmly: 3.7 to 4.6 m/s at 270 to 340 km/h, 0.7 to 1.1 km past the touchdown point. The gear held in every test; landings were tested at one airbase of the test mission.
+- BG-280 Bastion: manual piloting was not measured in this release; flight tests used the game's AI.
+- BG-280 Bastion damage is procedural (no prepared break-ups). The cost of a nearby detonation on the Bastion was not re-measured in this release.
+- BG-280 gunship: the 30 mm battery may not turn onto a very distant target (34 km) in time; the 155 mm fires only at a target; the nuclear 155 mm (6 shells per warhead) was checked in the loadout, spawn and return counts, not fired, and rearming at an airbase was not exercised in game.
+- BG-280 cockpit: the ADAPT camera bezel is still engraved TAXI CAM / RADAR + RWR. The Courier's opened windscreen is not applied to the Bastion, whose windscreen is different.
 
 ## Credits
 
-The eight engines are based on "GE-87-3-A" by MoistSquid, licensed under
-Creative Commons Attribution 4.0 International
+The eight engines of both aircraft are based on "GE-87-3-A" by MoistSquid,
+licensed under Creative Commons Attribution 4.0 International
 (https://creativecommons.org/licenses/by/4.0/):
 https://sketchfab.com/3d-models/ge-87-3-a-84ebcc9e701249cb9a229a794a962a2c
 
@@ -329,11 +379,12 @@ own installed game. Supply csc.exe through -CompilerPath; the compiler and the
 game DLLs are not redistributed here.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.7-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.3.0-Balanced.zip'
 ```
 
-The wrapper rebuilds CurrentAirframeDamage.dll with COURIER_ONLY and
-COURIER_BALANCED_ONLY. The family runtime (SuperheavyGroundPhysics.dll) and the
-airframe data are frozen; the family runtime is taken from the release ZIP, and
-its sources (the Superheavy*.cs files here) are the ones that reproduced it. Building the model bundle itself
-requires the separate authoring project; it is not part of this snapshot.
+The wrapper rebuilds the family runtime (SuperheavyGroundPhysics.dll, Courier
+and Bastion) and CurrentAirframeDamage.dll with COURIER_BALANCED_ONLY, without
+COURIER_ONLY. The model bundle is taken from the release ZIP, because its
+fingerprint is compiled into both runtimes. The airframe data DLL is frozen.
+Building the model bundle itself requires the separate authoring project; it is
+not part of this snapshot.

@@ -28,7 +28,7 @@ namespace Japensou.NuclearOption.CurrentDamage
         {
             try
             {
-                if (!(__0 is Aircraft a) || a.definition == null || a.definition.jsonKey != "jp_superheavy_ground_test") return;
+                if (!(__0 is Aircraft a) || !CourierHandling.InheritsCourier(a)) return; // Courier and, in the family build, the Bastion
                 var name = __instance.info != null ? __instance.info.weaponName : null;
                 if (name == null || !name.Contains("20 mm")) return;
                 var existing = Particles(__instance);

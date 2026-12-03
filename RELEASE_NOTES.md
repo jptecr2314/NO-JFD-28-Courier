@@ -1,3 +1,18 @@
+# 0.3.0 prerelease [0.34.6]
+
+- BG-280 Bastion added back as the second aircraft of the package, picked from
+  the same JFD/BG menu entry. Bomber (up to 420 GBM-500LR bombs, AGM-99) and
+  gunship (retractable 30 mm, 57 mm and guided 155 mm batteries; the nuclear
+  155 mm shells count 6 rounds per warhead; no 203 mm) loadouts, the
+  family's CIWS, maximum takeoff weight 510 t, eight GE-87 engines.
+- The Bastion inherits the Courier's flight assist, climb-out flaps, AI ground
+  handling, CIWS behaviour, damage visuals, low-speed contact response,
+  cockpit (MFD pages, radial menu, lighting, master lenses) and the dorsal
+  FS-20.
+- Own AI final approach and landing for the Bastion: gate, 3 degree glide path,
+  gear at 3 km, flare and go-around.
+- The Courier is unchanged from 0.2.7.
+
 # 0.2.7 prerelease [0.34.6]
 
 - Stronger airframe in low-speed contacts: a wingtip touching a hangar wall,
@@ -115,4 +130,9 @@
 - The Spearhead MBT was tested released in the air at 700 m above ground with the Retro Kit, and unloaded on the ground on a level runway; three Spearheads make the Courier about 324 t.
 - Damage appearance was measured with forced health levels; it was not re-checked with live fire in flight in this release.
 - The new sounds were checked by their sources, clips and 2D/3D state in the game, not judged by ear.
+- BG-280 Bastion landings by the game's AI touch down firmly: 3.7 to 4.6 m/s at 270 to 340 km/h, 0.7 to 1.1 km past the touchdown point. The gear held in every test; landings were tested at one airbase of the test mission.
+- BG-280 Bastion: manual piloting was not measured in this release; flight tests used the game's AI.
+- BG-280 Bastion damage is procedural (no prepared break-ups). The cost of a nearby detonation on the Bastion was not re-measured in this release.
+- BG-280 gunship: the 30 mm battery may not turn onto a very distant target (34 km) in time; the 155 mm fires only at a target; the nuclear 155 mm (6 shells per warhead) was checked in the loadout, spawn and return counts, not fired, and rearming at an airbase was not exercised in game.
+- BG-280 cockpit: the ADAPT camera bezel is still engraved TAXI CAM / RADAR + RWR. The Courier's opened windscreen is not applied to the Bastion, whose windscreen is different.
 
