@@ -212,11 +212,26 @@ namespace Japensou.NuclearOption.CurrentDamage
                         }
                         return false;
                     }
-                    var r=Runtime(__instance);if(r&&Environment.GetEnvironmentVariable("CURRENT_FRAME_NATIVE_AUDIT")=="1"&&r.contactDiagnostics++<16)CurrentAirframeDamagePlugin.Log.LogInfo("OWN_DEBRIS_CONTACT "+c.thisCollider.name+"("+(a?a.IsDetached().ToString():"noOwner")+") vs "+c.otherCollider.name+"("+(b?b.IsDetached().ToString():"noOwner")+") ignored="+Physics.GetIgnoreCollision(c.thisCollider,c.otherCollider)+" speed="+__0.relativeVelocity.magnitude);
+                    var r=Runtime(__instance);
+                    // Owner report 02/12/2026 (see CourierContactCompliance): the native impact load is impulse/dt over the
+                    // part's own body mass. On a native aircraft that body is the whole airframe; here each section is its
+                    // own body, so a 2.4 kN s nudge on a 73 kg slat read 201 g. The threshold is shifted for this call so
+                    // the native formula yields the load of the assembly still joined to the part (finalizer restores it).
+                    if(r&&__instance.rb&&NativePartitionIntegration.Get(__instance,"impactDamage") is ImpactDamage impact&&impact.threshold>0)
+                    {
+                        float own=__instance.rb.mass,assembly=r.graph.AssemblyMass(__instance);
+                        if(assembly>own)
+                        {
+                            float load=__0.impulse.magnitude/Time.fixedDeltaTime/9.81f;
+                            shifted=impact;shiftedThreshold=impact.threshold;impact.threshold+=load/own-load/assembly;
+                        }
+                    }
+                    if(r&&Environment.GetEnvironmentVariable("CURRENT_FRAME_NATIVE_AUDIT")=="1"&&r.contactDiagnostics++<16)CurrentAirframeDamagePlugin.Log.LogInfo("OWN_DEBRIS_CONTACT "+c.thisCollider.name+"("+(a?a.IsDetached().ToString():"noOwner")+") vs "+c.otherCollider.name+"("+(b?b.IsDetached().ToString():"noOwner")+") ignored="+Physics.GetIgnoreCollision(c.thisCollider,c.otherCollider)+" speed="+__0.relativeVelocity.magnitude);
                 }
                 return true;
             }
-            private static void Finalizer(Context __state)=>current=__state;
+            [ThreadStatic]private static ImpactDamage shifted;[ThreadStatic]private static float shiftedThreshold;
+            private static void Finalizer(Context __state){current=__state;if(shifted!=null){shifted.threshold=shiftedThreshold;shifted=null;}}
         }
         [HarmonyPatch(typeof(UnitPart),nameof(UnitPart.ApplyDamage))]
         private static class Receive

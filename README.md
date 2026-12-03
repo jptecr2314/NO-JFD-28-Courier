@@ -1,4 +1,4 @@
-# JFD-28 Courier 0.2.6 [0.34.6]
+# JFD-28 Courier 0.2.7 [0.34.6]
 
 Courier-only distribution for Nuclear Option 0.34.6. **Balanced is fixed.**
 Bastion and the Performance/Detailed choices are not included. The Courier's
@@ -29,6 +29,27 @@ turret options, cargo/weapon selectors and liveries remain.
 - The whole interior (flight deck, cargo bay, structure and ramp mechanisms)
   is drawn within 250 m of the camera, from any angle: through the windows,
   an open ramp or bay, and damage openings. Dark grey cabin finish.
+
+## Changes in 0.2.7
+
+- Stronger airframe in low-speed contacts. Each section of the Courier is its
+  own physics body held by a joint, and a light touch used to send the whole
+  aircraft's momentum through the one joint at the contact: a wingtip brushing
+  a hangar wall at walking pace could take the wing apart. Now a contact with
+  the ground, a building, a hangar door or another aircraft, closing slower
+  than 90 km/h, moves the joined aircraft as one rigid body (as the game does
+  for its own aircraft): a wingtip strike turns the Courier, a nose contact
+  stops it, and the touched section absorbs the impact as damage. It only comes
+  off when the impact is more than it can take.
+- Impact damage on a section is now judged against the mass still attached to
+  it, not the section alone (a 73 kg tip slat read 201 g from a nudge).
+- Tested on the runway: wing against a wall at 5 to 29 km/h, engine nacelle on
+  the ground (rolled over, and a banked landing at 216 km/h), wingtip against
+  another parked Courier and the nose against a parked Darkreach and a parked
+  fighter at 5 to 18 km/h. 0.2.6 lost from 1 to 76 parts in these
+  cases; 0.2.7 lost none (at most 37 HP on one section). A parked game
+  aircraft that is hit takes its own share of the impact and the game's damage.
+- Vehicles, cargo and debris touching the Courier keep the game's contact.
 
 ## Changes in 0.2.6
 
@@ -308,7 +329,7 @@ own installed game. Supply csc.exe through -CompilerPath; the compiler and the
 game DLLs are not redistributed here.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.6-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.2.7-Balanced.zip'
 ```
 
 The wrapper rebuilds CurrentAirframeDamage.dll with COURIER_ONLY and

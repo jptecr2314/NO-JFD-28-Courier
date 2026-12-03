@@ -356,6 +356,23 @@ namespace Japensou.NuclearOption.CurrentDamage
             return root;
         }
         internal bool SameAssembly(UnitPart a,UnitPart b)=>a&&b&&Island(a)==Island(b);
+        // Mass of everything still joined to p (one value per island and physics step); see CourierContactCompliance.
+        private readonly Dictionary<UnitPart,float> assemblyMass=new Dictionary<UnitPart,float>();private float assemblyMassStep=-1;
+        internal float AssemblyMass(UnitPart p)
+        {
+            if(!p||!p.rb)return 0;if(assemblyMassStep!=Time.fixedTime){assemblyMass.Clear();assemblyMassStep=Time.fixedTime;}
+            var root=Island(p);if(assemblyMass.TryGetValue(root,out var mass))return mass;
+            var seen=new HashSet<Rigidbody>();mass=0;foreach(var q in Parts.Values)if(q&&q.rb&&Island(q)==root&&seen.Add(q.rb))mass+=q.rb.mass;
+            if(seen.Add(p.rb))mass+=p.rb.mass;assemblyMass[root]=mass;return mass;
+        }
+        // Distinct bodies still joined to p, for a uniform velocity change that loads no joint.
+        internal List<Rigidbody> AssemblyBodies(UnitPart p)
+        {
+            var list=new List<Rigidbody>();if(!p||!p.rb)return list;var root=Island(p);var seen=new HashSet<Rigidbody>();
+            foreach(var q in Parts.Values)if(q&&q.rb&&Island(q)==root&&seen.Add(q.rb))list.Add(q.rb);
+            if(seen.Add(p.rb))list.Add(p.rb);return list;
+        }
+        internal UnitPart AssemblyRoot(UnitPart p)=>Island(p);
         private void RebuildIslands()
         {
             islands.Clear();foreach(var p in Parts.Values)if(p)islands[p]=p;
@@ -397,6 +414,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             foreach(string id in Parts.Keys){var neighbors=new List<string>{id};string skin=id.Replace("LocalFrame | ","Shell | ");if(skin!=id&&Parts.ContainsKey(skin))neighbors.Add(skin);if(!id.Contains(" | "))neighbors.AddRange(rows.Values.Where(r=>r.parent==id&&(r.id.StartsWith("Shell | ")||r.id.StartsWith("LocalFrame | ")||r.id.StartsWith("Bay | "))).Select(r=>r.id));exposureNeighbors[id]=neighbors.Distinct().ToArray();}
             if(CourierRefit&&GetComponent<Japensou.NuclearOption.AirframeData.CourierPresentationData>() is var ownershipData&&ownershipData&&ownershipData.SectionAnimations!=null)
                 (GetComponent<CourierAssemblyOwnership>()??gameObject.AddComponent<CourierAssemblyOwnership>()).Bind(this);
+            if(CourierRefit)(GetComponent<CourierContactCompliance>()??gameObject.AddComponent<CourierContactCompliance>()).Bind(this);
             Ready=true;ApplyConfiguredResistance();
         }
         private const float SkinPierceScale=64f,SkinBlastScale=30f,FramePierceScale=6f,FrameBlastScale=10f;

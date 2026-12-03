@@ -1,3 +1,11 @@
+# 0.2.7 prerelease [0.34.6]
+
+- Stronger airframe in low-speed contacts: a wingtip touching a hangar wall,
+  an engine nacelle touching the ground or the aircraft nudging another one no
+  longer takes sections off. Contacts with the ground, buildings and other
+  aircraft below 90 km/h move the Courier as one rigid body and the touched
+  section takes the impact as damage.
+
 # 0.2.6 prerelease [0.34.6]
 
 - Fixed: AI Couriers stuck in the HeavyHangar, with the next aircraft spawning
