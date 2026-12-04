@@ -51,6 +51,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             CourierParasiteFighter.Install(h);
             CourierWaterline.Install(h);
             CourierEnglishNotices.Install(h);
+            CourierDamageStatus.Install(h);
             CourierFireInterlock.Install(h);
             CourierGroundUnload.Install(h);
             CourierGunSmoke.Install(h);
@@ -307,6 +308,8 @@ namespace Japensou.NuclearOption.CurrentDamage
                 foreach(int slot in pair.Value){block.Clear();pair.Key.GetPropertyBlock(block,slot);block.SetTexture("_BaseMap",Current.Texture);block.SetColor("_BaseColor",Color.white);block.SetFloat("_Smoothness",Current.Glossiness);pair.Key.SetPropertyBlock(block,slot);}
             }
             if(!paintData)paintData=GetComponent<BakedAirframe>();
+            if(GetComponent<Aircraft>()?.definition?.jsonKey=="jp_bg280_bomber")
+                (GetComponent<BastionGearPaint>()??gameObject.AddComponent<BastionGearPaint>()).Apply(Current,Channel);
             var filters=paintData?paintData.DetailPaintFilters:null;
             if(filters==null||filters.Length==0)return;
             if(paintData.DetailPaintOriginals?.Length!=filters.Length||paintData.DetailPaint1?.Length!=filters.Length||paintData.DetailPaint2?.Length!=filters.Length||paintData.DetailPaintSlotMasks?.Length!=filters.Length)throw new InvalidOperationException("Baked detail paint bindings differ.");

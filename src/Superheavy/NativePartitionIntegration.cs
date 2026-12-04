@@ -312,6 +312,42 @@ namespace Japensou.NuclearOption.CurrentDamage
         private void FixedUpdate(){if(owner&&joint&&Reference&&!owner.IsDetached())ApplyTarget();}
         private void ApplyTarget(){var target=DesiredLocal();joint.connectedAnchor=target.GetColumn(3);joint.targetRotation=Quaternion.Inverse(target.rotation);}
     }
+    // Native spawn finishes positioning the shared root after CreateRB has
+    // unparented the sections. Publish one coherent birth pose before PhysX
+    // solves those fresh joints; subsequent motion/damage remains untouched.
+    [DefaultExecutionOrder(-31000)]public sealed class BastionInitialPhysicsPose:MonoBehaviour
+    {
+        private Rigidbody root;private Aircraft aircraft;private bool applied;
+        private (Rigidbody Body,Vector3 Position,Quaternion Rotation,RigidbodyInterpolation Mode)[] parts;
+        internal void Capture(Aircraft aircraft)
+        {
+            this.aircraft=aircraft;root=aircraft.rb;var inverse=Quaternion.Inverse(root.rotation);
+            parts=aircraft.partLookup.Where(p=>p&&p.rb).Select(p=>p.rb).Distinct().Select(b=>
+                (b,inverse*(b.position-root.position),inverse*b.rotation,b.interpolation)).ToArray();
+        }
+        private void FixedUpdate()
+        {
+            if(applied||!root||parts==null)return;applied=true;
+            // The local airbase route does not retain spawningHangar here.
+            // Use the actual nearby HeavyHangar spawn, as departure does.
+            // Air starts and actors already in motion keep their native pose.
+            if(root.velocity.sqrMagnitude>2.25f||!Object.FindObjectsOfType<Hangar>().Any(h=>h&&h.attachedUnit?.definition?.jsonKey=="hangar_heavy"&&
+                h.GetSpawnTransform()&&(root.position-h.GetSpawnTransform().position).sqrMagnitude<400f))
+            {Destroy(this);return;}
+            var position=root.position;var rotation=root.rotation;float correction=0;
+            foreach(var p in parts)if(p.Body)p.Body.interpolation=RigidbodyInterpolation.None;
+            foreach(var p in parts)if(p.Body)
+            {
+                var target=position+rotation*p.Position;var orientation=rotation*p.Rotation;
+                correction=Mathf.Max(correction,Vector3.Distance(target,p.Body.position));
+                p.Body.transform.SetPositionAndRotation(target,orientation);p.Body.position=target;p.Body.rotation=orientation;
+            }
+            Physics.SyncTransforms();
+            foreach(var p in parts)if(p.Body)p.Body.interpolation=p.Mode;
+            CurrentAirframeDamagePlugin.Log.LogDebug("Bastion initial physics pose: bodies="+parts.Length+", maximum correction="+correction+"m");
+            Destroy(this);
+        }
+    }
     [DefaultExecutionOrder(11000)]public sealed class NativePartitionController:MonoBehaviour
     {
         public string SourceKey,SourceSha256,SpawnPath;public int RemovedLegacyRenderers,RemovedLegacyColliders;public float ExpectedDryMass;public bool Ready;public int RepairTransactions,DeferredRepairs,LeftTailLoadApplications,RightTailLoadApplications;public float LastRepairPoseError;
@@ -466,7 +502,10 @@ namespace Japensou.NuclearOption.CurrentDamage
             foreach(var external in externalDebris.ToArray())if(external.Key&&external.Value)AddExternalPairs(external.Key,external.Value);
             foreach(var p in Parts.Values){if(!p||!p.rb)continue;p.rb.solverIterations=48;p.rb.solverVelocityIterations=12;p.rb.maxDepenetrationVelocity=6;ApplyInertia(p);}
             foreach(var pair in pairs)pair.Ignored=false;contactGroups=null;filterSettlingSteps=4;CollisionChanged();CollisionPolicy();CurrentAirframeDamagePlugin.Log.LogInfo("NATIVE_PARTITION_BOUND "+SourceKey+" bodies="+Parts.Count+" joints="+Parts.Values.Sum(p=>p.GetComponents<Joint>().Length)+" contacts="+contacts.Length+" filteredPairs="+pairs.Count);
+            if(!initialPoseCaptured&&SourceKey=="jp_bg280_bomber"&&aircraft.networked&&aircraft.LocalSim)
+            {initialPoseCaptured=true;gameObject.AddComponent<BastionInitialPhysicsPose>().Capture(aircraft);}
         }
+        private bool initialPoseCaptured;
         private static ulong PairKey(Collider a,Collider b){uint x=(uint)a.GetInstanceID(),y=(uint)b.GetInstanceID();return x<y?((ulong)x<<32)|y:((ulong)y<<32)|x;}
         private static void ConditionInertia(Rigidbody body)
         {

@@ -301,6 +301,21 @@ namespace Japensou.NuclearOption.Superheavy
         private bool ReadContract(Aircraft aircraft)
         {
             if(geometry!=null)return true;
+            var current=SuperheavyForwardStowBay.Get(aircraft);
+            if(current!=null)
+            {
+                var measured=SuperheavySpatialWeaponsRuntime.GetGeometry(aircraft);
+                if(measured==null||!measured.DoorSweepMeasured||measured.Walls.Length==0)
+                {Block("current bay measurement is incomplete; release held.");return false;}
+                envelope=new BomberFeedPlan.Box(new BomberFeedPlan.Point(measured.LeftX,measured.FloorY,measured.FrontZ-measured.Length),
+                    new BomberFeedPlan.Point(measured.LeftX+measured.Width,measured.FloorY+measured.Height,measured.FrontZ));
+                var opening=current.Mouth;continuous=true;gates=current.Gates;foldingDoorMeshes=current.Meshes;
+                exits=new[]{new BomberFeedPlan.Exit(new BomberFeedPlan.Point((opening.Min.X+opening.Max.X)*.5f,BomberFeedPlan.Bottom,(opening.Min.Z+opening.Max.Z)*.5f),
+                    opening.Max.X-opening.Min.X,opening.Max.Z-opening.Min.Z,2.65f)};
+                outletGates=new[]{gates};geometry=new BomberFeedPlan.Geometry(envelope,exits,measured.Walls);
+                currentBlockers=measured.StaticBlockers;
+                return true;
+            }
             var bounds=aircraft.transform.Find("SHGT_BomberFeedEnvelope");
             if(bounds==null){Block("validated compartment envelope marker is missing; release held.");return false;}
             var p=aircraft.transform.InverseTransformPoint(bounds.position);
@@ -384,8 +399,10 @@ namespace Japensou.NuclearOption.Superheavy
         private BomberFeedPlan.Box[] Obstacles()
         {
             var result=new List<BomberFeedPlan.Box>();
+            if(currentBlockers!=null)result.AddRange(currentBlockers);
             foreach(var t in owner.GetComponentsInChildren<Transform>(true))
             {
+                if(currentBlockers!=null)break; // Old marker volumes describe retired folding doors.
                 if(!t.gameObject.activeInHierarchy||!t.name.StartsWith("SHGT_BomberFeedBlocker_",StringComparison.Ordinal))continue;
                 bool first=true;Bounds box=default;
                 for(int c=0;c<8;c++)
@@ -417,6 +434,7 @@ namespace Japensou.NuclearOption.Superheavy
             }
             return result.ToArray();
         }
+        private BomberFeedPlan.Box[] currentBlockers;
         private bool Snapshot(out bool[] occupied,out Dictionary<int,MountedMissile> rails)
         {
             occupied=new bool[BomberFeedPlan.Count];rails=new Dictionary<int,MountedMissile>();

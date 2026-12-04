@@ -1,0 +1,18 @@
+--- a/unity/Blueprinter-Editor/Assets/SuperheavyTools/Editor/BuildGroundTestIdentity.cs
++++ b/unity/Blueprinter-Editor/Assets/SuperheavyTools/Editor/BuildGroundTestIdentity.cs
+@@ -302,7 +302,14 @@
+                     var indicator=Object.Instantiate(template,template.transform.parent,false);
+                     indicator.name=$"ENGINE {i+1:00} FIRE";
+                     var label=indicator.GetComponentInChildren<Text>(true);
+-                    if(label!=null){label.text=$"ENG {i+1:00} FIRE";label.fontSize=13;label.alignment=TextAnchor.MiddleLeft;}
++                    if(label!=null)
++                    {
++                        label.text=$"ENG {i+1:00} FIRE";label.fontSize=13;label.alignment=TextAnchor.MiddleLeft;
++                        var captionRect=label.rectTransform;captionRect.anchorMin=Vector2.zero;captionRect.anchorMax=Vector2.one;captionRect.pivot=Vector2.one*.5f;
++                        captionRect.offsetMin=new Vector2(2,0);captionRect.offsetMax=new Vector2(-2,0);captionRect.localScale=Vector3.one;captionRect.localRotation=Quaternion.identity;
++                        label.horizontalOverflow=HorizontalWrapMode.Overflow;label.verticalOverflow=VerticalWrapMode.Overflow;label.raycastTarget=false;
++                        var image=indicator.GetComponent<Image>();if(label.font&&image&&!image.sprite&&!image.overrideSprite)image.enabled=false;
++                    }
+                     var rect=indicator.GetComponent<RectTransform>();
+                     rect.anchoredPosition=new Vector2(i<4?-31f:47f,100f-(i%4)*16f);
+                     rect.sizeDelta=new Vector2(80f,16f);

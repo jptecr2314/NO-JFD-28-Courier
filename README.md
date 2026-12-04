@@ -1,8 +1,47 @@
-# JFD-28 Courier 0.3.1 [0.34.6]
+# JFD-28 Courier 0.3.3 [0.34.6]
 
 JFD-28 Courier and BG-280 Bastion for Nuclear Option 0.34.6, in one package.
 **Balanced is fixed**; the Performance/Detailed choices are not included. Both
 aircraft are picked from the same JFD/BG entry of the aircraft menu.
+
+## Fixes in 0.3.3
+
+- **Bastion bomb release:** the native 420-bomb preset now uses the current
+  eight forward-stowing bay panels. It no longer waits for the retired folding
+  door geometry. Native ammunition, projectiles and door-clearance checks stay
+  in use.
+- **Bastion breakup with a full AGM-68 bay:** synchronize the freshly created
+  rigid bodies once before the first physics step at the HeavyHangar spawn.
+  The reproduced initial pose mismatch no longer tears engines, wings and
+  the bay off while stationary. Joint strength, structural damage, store mass
+  and subsequent motion are unchanged; no load cap was added.
+- **Damage diagram on both aircraft:** the eight engine-fire captions fit
+  their warning slots, and empty red placeholder backgrounds no longer merge
+  into a rectangle over the aircraft diagram. Native alerts, colors, sounds
+  and part damage masks are preserved.
+- **Bastion wheels and landing gear:** apply the existing rubber/metal atlas
+  to the animated gear. The 28 wheels and their struts retain the correct
+  texture through all three native livery UV layouts. Courier gear was
+  already textured and follows its existing path.
+
+Includes the 0.3.1 fixes: free armament planning for the current bay doors,
+mixed gun/bomb release, hangar-door clearance before departure, assembled
+encyclopedia previews, and retrying a refused dorsal-fighter launch.
+
+### Validation
+
+Actual Offline game checks covered 872 AGM-68 with full fuel, a 75.4 m taxi
+and braking without lost parts; a native 420 to 419 bomb release with a real
+projectile; a mixed gun/bomb loadout with 27 native shots and no own damage;
+native damage/repair and engine-fire captions; and all 120 animated gear
+renderers, including 28 wheels, through UV0, UV1, UV2 and back to UV0.
+Gear closeups were inspected in the game. VALIDATION.json identifies exact
+tested binaries and the earlier tests reused for unchanged paths.
+
+No multiplayer test or new complete manual takeoff/landing cycle is claimed.
+The 420-bomb preset was checked through one real release, not full depletion.
+The model bundle, airframe-data DLL and Cargo Retro Landing Kit 0.4.1 are
+unchanged. The model intentionally retains its 0.3.0 filename.
 
 ## Fixes in 0.3.1
 
@@ -418,12 +457,12 @@ assemblies/BepInEx from your own Nuclear Option 0.34.6 installation. Neither
 the compiler nor game/Unity assemblies are redistributed in the source ZIP.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.3.1-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.3.3-Balanced.zip'
 ```
 
 Alternatively, -BundlePath may point to the unchanged `JFD-28 Courier_0.3.0.nobp`
 already extracted from that ZIP; the wrapper verifies its fingerprint and
-avoids another copy. Only the release/metadata version is 0.3.1: the immutable
+avoids another copy. Only the release/metadata version is 0.3.3: the immutable
 model deliberately retains its 0.3.0 file name. The separate model authoring
 project is not included. Build.ps1 rebuilds data, family and damage runtimes
 and checks all three against VALIDATION.json.

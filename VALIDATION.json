@@ -1,13 +1,13 @@
 {
   "aircraft": "JFD-28 Courier, BG-280 Bastion",
   "quality": "Balanced",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "gameVersion": "0.34.6",
   "files": [
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
       "name": "SuperheavyGroundPhysics.dll",
-      "sha256": "D71DCB215423E1DF41CEB385870116005254BFD22D6923534FC2058C715B92EF"
+      "sha256": "6A0D10BFAE5F1904CACB32897DBC3BBDB3CFFAEE9AE69A3AA06CB15EF8CAB92A"
     },
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
@@ -17,7 +17,7 @@
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
       "name": "CurrentAirframeDamage.dll",
-      "sha256": "45E4FE44D835AA47A5920F79CFEA40071439AE8FF4F1D7A76AEDF8248A8EC831"
+      "sha256": "B28F824E0B730134BC350B7DC9C5A55A17039C8F17400EFC031D3D53F46ED46E"
     },
     {
       "folder": "br.japensou.nuclearoption.superheavygroundtest",
@@ -31,11 +31,179 @@
     }
   ],
   "retroKitVersion": "0.4.1",
-  "basedOn": "v0.3.0 c29 plus validated organizer, encyclopedia, dorsal-fighter retry and hangar-departure fixes",
+  "basedOn": "v0.3.1 plus verified follow-up fixes",
+  "baseCommit": "192159c75d0170cb39ed429db2709997819d57b2",
   "modelBundleUnchanged": true,
   "dataDllUnchanged": true,
   "retroKitUnchanged": true,
   "tests": [
+    {
+      "case": "agm",
+      "passed": true,
+      "observations": [
+        "[Info   :Courier GE-87 flight probe] GE87_FOLLOWUP fill count=872",
+        "[Info   :Courier GE-87 flight probe] GE87_FOLLOWUP settled mass=510493 root=309281 lost=0 disabled=False",
+        "[Info   :Courier GE-87 flight probe] GE87_FOLLOWUP taxi distance=75,4 speed=10,70",
+        "[Info   :Courier GE-87 flight probe] GE87_FOLLOWUP taxi/brake PASS maxSpeed=10,74 endSpeed=0,45",
+        "[Info   :Courier GE-87 flight probe] GE87_FOLLOWUP_PASS agm-taxi"
+      ],
+      "exactFinalBinaries": false,
+      "reusedUnchangedPhysicsSources": true,
+      "testedFiles": {
+        "CurrentAirframeDamage.dll": "ECCC3B2F2CC99BB8247103351D55C83DCBDA873A19909DC9934B0A358A26AC8C",
+        "SuperheavyAirframeData.dll": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4",
+        "SuperheavyGroundPhysics.dll": "6A0D10BFAE5F1904CACB32897DBC3BBDB3CFFAEE9AE69A3AA06CB15EF8CAB92A"
+      },
+      "fixtureRestored": true,
+      "evidence": "flight-followup-agm-near-hangar-final-20261204-045110"
+    },
+    {
+      "case": "mixed",
+      "passed": true,
+      "observations": [
+        "[Info   :Courier GE-87 flight probe] GE87_SPATIAL airborne height=1388,2 speed=163,9 lost=0",
+        "[Info   :Courier GE-87 flight probe] GE87_SPATIAL native gun shots=27 ownDamage=0 PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_SPATIAL native release consumed=1 projectile=True PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_SPATIAL_COMMIT_PASS"
+      ],
+      "exactFinalBinaries": false,
+      "reusedUnchangedPhysicsSources": true,
+      "testedFiles": {
+        "CurrentAirframeDamage.dll": "ECCC3B2F2CC99BB8247103351D55C83DCBDA873A19909DC9934B0A358A26AC8C",
+        "SuperheavyAirframeData.dll": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4",
+        "SuperheavyGroundPhysics.dll": "6A0D10BFAE5F1904CACB32897DBC3BBDB3CFFAEE9AE69A3AA06CB15EF8CAB92A"
+      },
+      "fixtureRestored": true,
+      "evidence": "flight-followup-mixed-near-hangar-final-20261204-045248"
+    },
+    {
+      "case": "legacy",
+      "passed": true,
+      "observations": [
+        "[Info   :Courier GE-87 flight probe] GE87_FOLLOWUP legacy ammo=420->419 projectile=True",
+        "[Info   :Courier GE-87 flight probe] GE87_FOLLOWUP_PASS legacy"
+      ],
+      "exactFinalBinaries": false,
+      "reusedUnchangedPhysicsSources": true,
+      "testedFiles": {
+        "CurrentAirframeDamage.dll": "ECCC3B2F2CC99BB8247103351D55C83DCBDA873A19909DC9934B0A358A26AC8C",
+        "SuperheavyAirframeData.dll": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4",
+        "SuperheavyGroundPhysics.dll": "6A0D10BFAE5F1904CACB32897DBC3BBDB3CFFAEE9AE69A3AA06CB15EF8CAB92A"
+      },
+      "fixtureRestored": true,
+      "evidence": "flight-followup-legacy-near-hangar-final-20261204-045515"
+    },
+    {
+      "case": "damage-status-courier",
+      "passed": true,
+      "exactFinalBinaries": false,
+      "reusedUnchangedHudSources": true,
+      "testedFiles": {
+        "CurrentAirframeDamage.dll": "D3A36B7D6400B42F12C6E65F2A80E70E5B600E24AB836A331EFBEE3BFF5223B4",
+        "SuperheavyAirframeData.dll": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4",
+        "SuperheavyGroundPhysics.dll": "6A0D10BFAE5F1904CACB32897DBC3BBDB3CFFAEE9AE69A3AA06CB15EF8CAB92A"
+      },
+      "fixtureRestored": true,
+      "observations": [
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM native damage and repair PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM native engine report PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM_PASS"
+      ],
+      "evidence": "flight-diagram-verified-courier-20261204-085817",
+      "images": [
+        "diagram-first-fire.png",
+        "diagram-all-fires.png",
+        "diagram-native-wing-damage.png",
+        "diagram-real-engine-08.png"
+      ]
+    },
+    {
+      "case": "damage-status-bastion",
+      "passed": true,
+      "exactFinalBinaries": false,
+      "reusedUnchangedHudSources": true,
+      "testedFiles": {
+        "CurrentAirframeDamage.dll": "D3A36B7D6400B42F12C6E65F2A80E70E5B600E24AB836A331EFBEE3BFF5223B4",
+        "SuperheavyAirframeData.dll": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4",
+        "SuperheavyGroundPhysics.dll": "6A0D10BFAE5F1904CACB32897DBC3BBDB3CFFAEE9AE69A3AA06CB15EF8CAB92A"
+      },
+      "fixtureRestored": true,
+      "observations": [
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM eight individual warnings PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM native damage and repair PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM native engine report PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM healthy respawn PASS",
+        "[Info   :Courier GE-87 flight probe] GE87_DIAGRAM_PASS"
+      ],
+      "evidence": "flight-diagram-verified-bastion-ui-20261204-090831",
+      "images": [
+        "diagram-first-fire.png",
+        "diagram-all-fires.png",
+        "diagram-native-wing-damage.png",
+        "diagram-real-engine-08.png"
+      ]
+    },
+    {
+      "case": "gear-textures-bastion",
+      "passed": true,
+      "exactFinalBinaries": true,
+      "fixtureRestored": true,
+      "checks": [
+        {
+          "channel": 0,
+          "livery": "spawn",
+          "texture": null,
+          "renderers": 120,
+          "slots": 120,
+          "passed": true
+        },
+        {
+          "channel": 0,
+          "livery": "SHGT_Livery_pala-desert-digital",
+          "texture": "SHGT_Paint_pala-desert-digital",
+          "renderers": 120,
+          "slots": 120,
+          "passed": true
+        },
+        {
+          "channel": 1,
+          "livery": "SHGT_Livery_bdf-matte",
+          "texture": "SHGT_Paint_bdf-matte",
+          "renderers": 120,
+          "slots": 120,
+          "passed": true
+        },
+        {
+          "channel": 2,
+          "livery": "SHGT_Livery_bdf-forest",
+          "texture": "SHGT_Paint_bdf-forest",
+          "renderers": 120,
+          "slots": 120,
+          "passed": true
+        },
+        {
+          "channel": 0,
+          "livery": "SHGT_Livery_pala-desert-digital",
+          "texture": "SHGT_Paint_pala-desert-digital",
+          "renderers": 120,
+          "slots": 120,
+          "passed": true
+        }
+      ],
+      "visualInspection": "Viewed nose, port, matte UV1 and forest UV2 closeups: dark rubber tires, distinct metal hubs/struts and preserved grooves; former uniform gray is absent.",
+      "capture": "Native exposure/renderer, private Neutral SDR fallback, ARGBHalf linear HDR -> ARGB32 sRGB; shared native profile unchanged.",
+      "evidence": "flight-gear-verified-bastion-20261204-103924",
+      "images": [
+        "wheel-livery-bdf-forest.png",
+        "wheel-livery-bdf-matte.png",
+        "wheel-livery-pala-desert-digital.png",
+        "wheel-Nose.png",
+        "wheel-Port_00.png",
+        "wheel-Starboard_00.png"
+      ]
+    }
+  ],
+  "inherited031Tests": [
     {
       "case": "flight-spatial-complete-gun-20261203-204059",
       "result": "PASS",
@@ -317,15 +485,25 @@
       "fixturePackageRestored": true
     }
   ],
+  "inherited031TestsNewRun": false,
   "limitations": [
-    "Exact aircraft/version/loadout of the Discord braking report not supplied.",
-    "No new full takeoff/landing flight, multiplayer, Steam installation or publication.",
-    "Free armament organizer remains scoped to SinglePlayer as before.",
-    "Unchanged-path tests are reused with their exact tested-input hashes above."
+    "Offline private game fixture",
+    "No multiplayer test",
+    "No complete new takeoff/landing test",
+    "420-bomb preset checked through one actual native release, not a complete 420-round depletion",
+    "Public v0.3.1 and main Steam installation unchanged"
   ],
+  "changedRuntimeSources": {
+    "NativePartitionIntegration.cs": "6CC205896D76035DD3CA3B6E4B1E97036B685D829EF9DC112E03E11968742A82",
+    "SuperheavyBomberFeed.cs": "F8F2EE721E0D58ADA787B984A269D067F11273D557F620F3AFC490CEE39C2CD8",
+    "CurrentAirframeCompatibility.cs": "D5D3469896C58F5C8A95CE15DF4DEE34E9EB3DA16C723F470D3651971FE6BC51",
+    "CourierDamageStatus.cs": "141293AA564EE46E4C5A9A9120EF8AEF2C17100F65137A12595CE8FD9E5B608A",
+    "BastionGearPaint.cs": "A902CA3F8BCFF8581384BF05BBBD0225AC3001D0EC5274BF83BEF90121180158"
+  },
+  "authoringHudPatch": "authoring-layout.patch; model bundle not rebuilt",
   "runtimeReproduction": {
     "byteIdentical": true,
     "recipe": "Build.ps1",
-    "sourceCompiler": "Roslyn csc.exe, deterministic, references from the installed game"
+    "sourceCompiler": "Roslyn csc.exe, deterministic, game references supplied by user"
   }
 }
