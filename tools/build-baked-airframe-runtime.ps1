@@ -1,12 +1,12 @@
-param([string]$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option',
+﻿param([string]$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option',
       [string]$OutputDirectory='D:\Build\Superheavy\blueprinter-owned\candidate\BepInEx\plugins\CourierBastion',
       [switch]$PreserveFamilyRuntime,[switch]$CourierOnly,[switch]$BalancedOnly,
-      [string]$Version='0.43.0',[string]$BundleFileName='Courier Bastion_0.43.0.nobp',[string]$CompilerPath)
+      [string]$Version='0.43.0',[string]$BundleFileName='Courier Bastion_0.43.0.nobp',[string]$CompilerPath,[string]$BundleFingerprintPath)
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 if($PreserveFamilyRuntime){if(!(Test-Path -LiteralPath (Join-Path $OutputDirectory 'SuperheavyGroundPhysics.dll'))){throw 'Frozen family runtime missing.'}}
-else{& (Join-Path $PSScriptRoot 'build-superheavy-ground-physics.ps1') -GamePath $GamePath -OutputDirectory $OutputDirectory -BakedAirframes -CourierOnly:$CourierOnly -Version $Version -BundleFileName $BundleFileName -CompilerPath $CompilerPath}
+else{& (Join-Path $PSScriptRoot 'build-superheavy-ground-physics.ps1') -GamePath $GamePath -OutputDirectory $OutputDirectory -BakedAirframes -CourierOnly:$CourierOnly -Version $Version -BundleFileName $BundleFileName -CompilerPath $CompilerPath -BundleFingerprintPath $BundleFingerprintPath}
 $taskManaged=Join-Path $GamePath 'NuclearOption_Data\Managed'
 $taskData=Join-Path $taskRoot 'unity\Blueprinter-Editor\Assets\SuperheavyAirframeData\SuperheavyAirframeData.dll'
 Copy-Item -LiteralPath $taskData -Destination $OutputDirectory -Force
@@ -21,7 +21,7 @@ $taskArgs=@('/nologo','/target:library','/langversion:latest','/nostdlib+','/det
 $taskDefines=@();if($BalancedOnly){$taskDefines+='COURIER_BALANCED_ONLY'};if($CourierOnly){$taskDefines+='COURIER_ONLY'}
 if($taskDefines.Count){$taskArgs+=('/define:'+($taskDefines -join ';'))}
 $taskArgs+=$taskRefs | ForEach-Object {'/reference:'+$_}
-$taskArgs+=@('CurrentAirframeDamage.cs','NativePartitionIntegration.cs','FreshDamageProfiles.cs','FreshRuptureKernel.cs','FreshStructureDamage.cs','CourierDamageVisuals.cs','CourierPresentation.cs','CourierAssemblyOwnership.cs','CurrentAirframeCompatibility.cs','CourierBlownFlaps.cs','CourierClimbOutFlaps.cs','CourierGroundPilot.cs','CourierRetroOnlyCargo.cs','CourierTurretNames.cs','CourierCiwsArt.cs','CourierDefenseCoverage.cs','CourierHandling.cs','CourierCargoRelease.cs','CourierEnglishNotices.cs','CourierFireInterlock.cs','CourierGroundUnload.cs','CourierRampToe.cs','CourierGunSmoke.cs','CourierSpoilers.cs','CourierContainerDrop.cs','CourierEngineUniform.cs','CourierBayClearance.cs','CourierAudio.cs','CourierCargoExpansion.cs','CourierBayAndScreens.cs','CourierWaterline.cs','CourierWindscreen.cs','CourierMfdPages.cs','CourierCockpitLighting.cs','CourierCockpitMenu.cs','CourierParasiteFighter.cs','CourierUnderwingOptions.cs', 'CourierDorsalLift.cs','CourierContactCompliance.cs') | ForEach-Object {Join-Path $taskRoot ('src\Superheavy\'+$_)}
+$taskArgs+=@('CurrentAirframeDamage.cs','NativePartitionIntegration.cs','FreshDamageProfiles.cs','FreshRuptureKernel.cs','FreshStructureDamage.cs','CourierDamageVisuals.cs','CourierPresentation.cs','CourierAssemblyOwnership.cs','CurrentAirframeCompatibility.cs','CourierBlownFlaps.cs','CourierClimbOutFlaps.cs','CourierGroundPilot.cs','CourierRetroOnlyCargo.cs','CourierTurretNames.cs','CourierCiwsArt.cs','CourierDefenseCoverage.cs','CourierHandling.cs','CourierCargoRelease.cs','CourierEnglishNotices.cs','CourierFireInterlock.cs','CourierGroundUnload.cs','CourierRampToe.cs','CourierGunSmoke.cs','CourierSpoilers.cs','CourierContainerDrop.cs','CourierEngineUniform.cs','CourierBayClearance.cs','CourierAudio.cs','CourierCargoExpansion.cs','CourierBayAndScreens.cs','CourierWaterline.cs','CourierWindscreen.cs','CourierMfdPages.cs','CourierCockpitLighting.cs','CourierCockpitMenu.cs','CourierParasiteFighter.cs','CourierUnderwingOptions.cs', 'CourierDorsalLift.cs','CourierHangarDeparture.cs','CourierContactCompliance.cs') | ForEach-Object {Join-Path $taskRoot ('src\Superheavy\'+$_)}
 $taskArgs+=$taskContract
 $taskCompiler=if($CompilerPath){[IO.Path]::GetFullPath($CompilerPath)}else{Join-Path $taskRoot '.deps\compiler\tasks\net472\csc.exe'}
 & $taskCompiler @taskArgs

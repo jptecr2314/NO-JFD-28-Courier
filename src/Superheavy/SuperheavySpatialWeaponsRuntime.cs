@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -88,8 +88,11 @@ namespace Japensou.NuclearOption.Superheavy
         }
         private static bool IsBg(Aircraft owner)=>owner!=null&&owner.definition?.jsonKey=="jp_bg280_bomber";
         private static Aircraft Owner(WeaponManager manager)=>manager==null?null:ManagerAircraft(manager)??manager.GetComponentInParent<Aircraft>(true);
+        // Fail back to native selectors only when the complete current door
+        // geometry could not be measured; never validate stale roll-top paths.
+        internal static bool UsesNativeBaySelectors(Aircraft owner)=>SuperheavyForwardStowBay.IsCurrent(owner)&&GetGeometry(owner)?.DoorSweepMeasured!=true;
         internal static bool CanManage(LoadoutSelector selector,Aircraft owner)=>installed&&GameManager.gameState==GameState.SinglePlayer&&
-            IsBg(owner)&&selector!=null&&SelectorAircraft(selector)==owner&&GetCatalog(owner).Count>0;
+            IsBg(owner)&&!UsesNativeBaySelectors(owner)&&selector!=null&&SelectorAircraft(selector)==owner&&GetCatalog(owner).Count>0;
         internal static IReadOnlyList<WeaponItemSpec> GetCatalog(Aircraft owner)
         {
             if(!IsBg(owner))return Array.Empty<WeaponItemSpec>();
@@ -245,8 +248,16 @@ namespace Japensou.NuclearOption.Superheavy
             }
             if(airbase!=null)
             {
-                long warheads=0;for(int i=0;i<load.weapons.Count;i++)
-                    if(load.weapons[i]?.info?.nuclear==true)warheads+=(long)load.weapons[i].ammo*owner.weaponManager.hardpointSets[i].hardpoints.Count;
+                long warheads=0,nuclearShells=0;
+                for(int i=0;i<load.weapons.Count;i++)if(load.weapons[i]?.info?.nuclear==true)
+                {
+                    long rounds=(long)load.weapons[i].ammo*owner.weaponManager.hardpointSets[i].hardpoints.Count;
+                    // The native Bastion contract uses six 155N shells per
+                    // warhead. Aggregate the complete load before rounding.
+                    if(load.weapons[i].info.name=="BG280G_155N_Info")nuclearShells+=rounds;
+                    else warheads+=rounds;
+                }
+                warheads+=(nuclearShells+5)/6;
                 if(warheads>airbase.GetWarheads()){reason="The complete physical layout exceeds the airbase nuclear stock.";return false;}
             }
             reason=null;return true;
@@ -290,6 +301,7 @@ namespace Japensou.NuclearOption.Superheavy
             if(owner==null)throw new InvalidOperationException("BG spatial native WeaponManager has no serialized aircraft owner.");
             var rootPart=owner.GetComponent<AeroPart>();
             var gates=SuperheavyNativeDamage.Components<BayDoor>(owner,true).Where(g=>g.name.StartsWith("SHGT_BombBayGate_Cell",StringComparison.Ordinal)).ToArray();
+            var currentBay=SuperheavyForwardStowBay.Get(owner);if(currentBay!=null)gates=currentBay.Gates;
             var sets=new List<HardpointSet>(state.Base);var g=GetGeometry(owner);
             for(int i=0;i<count;i++)
             {

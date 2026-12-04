@@ -1,8 +1,47 @@
-# JFD-28 Courier 0.3.0 [0.34.6]
+# JFD-28 Courier 0.3.1 [0.34.6]
 
 JFD-28 Courier and BG-280 Bastion for Nuclear Option 0.34.6, in one package.
 **Balanced is fixed**; the Performance/Detailed choices are not included. Both
 aircraft are picked from the same JFD/BG entry of the aircraft menu.
+
+## Fixes in 0.3.1
+
+- **Free armament organizer for the Bastion's current eight bay panels.** In
+  single-player, choose Manage armament to position and mix real guns, bombs
+  and missiles. The planner measures the actual doors and chamber, checks gun
+  deployment and store release paths, and keeps the native weapon rules.
+- Batch addition/removal, repeated Fill available, numeric coordinates,
+  dragging, rotation and release order work with the current geometry. A
+  bounded fill retains only a completely validated plan; repeat it to search
+  for more positions. Changing one numeric coordinate preserves the others.
+- Mixed gun/bomb release now waits for the gun battery to retract before the
+  feeder starts. Native ammunition and projectiles are retained.
+- **HeavyHangar departure:** the local player waits for the actual door leaves
+  to clear the wings before accelerating out. The reproduced wing breakup
+  happened against still-opening hangar leaves, before braking. Joint strength,
+  collisions and structural damage are unchanged.
+- Aircraft stay assembled in the encyclopedia, including Courier loadouts
+  with 19 native slots.
+- A refused dorsal-fighter launch no longer advances its weapon cursor. It
+  can be tried again after reaching the existing launch envelope (150 m radar
+  altitude and 90 m/s, about 324 km/h).
+
+### Validation of this hotfix
+
+In the actual game, Offline: +12/+12/-12, placement and drag rejection,
+rotation/order, Apply/reopen/Cancel, all ten catalogue entries and repeated
+fill; a mixed 30 mm + 12 GBM loadout preserving 13 exact native placements;
+27 native gun rounds with no own-airframe damage; one native GBM projectile
+and one round consumed; gun retraction before gear extension. Courier with
+full fuel and a full-fuel Vortex, and Bastion with full fuel, left the hangar
+and stopped with 20% brake without losing a part. Native damage/repair
+regression passed. Unchanged-path encyclopedia and fighter-retry evidence is
+reused and identified in VALIDATION.json.
+
+These are controlled local game tests, not a new complete manual takeoff and
+landing flight or multiplayer validation. The exact aircraft/version/loadout
+of the Discord report was not supplied. The model bundle, airframe-data DLL
+and Cargo Retro Landing Kit 0.4.1 are unchanged from 0.3.0.
 
 ## BG-280 Bastion (new in 0.3.0)
 
@@ -342,7 +381,7 @@ separately.
 - Damage appearance was measured with forced health levels; it was not re-checked with live fire in flight in this release.
 - The new sounds were checked by their sources, clips and 2D/3D state in the game, not judged by ear.
 - BG-280 Bastion landings by the game's AI touch down firmly: 3.7 to 4.6 m/s at 270 to 340 km/h, 0.7 to 1.1 km past the touchdown point. The gear held in every test; landings were tested at one airbase of the test mission.
-- BG-280 Bastion: manual piloting was not measured in this release; flight tests used the game's AI.
+- BG-280 Bastion: controlled departure, braking and weapon tests were run for 0.3.1; no new full manual takeoff/landing flight was measured. Earlier AI-flight evidence is retained from 0.3.0.
 - BG-280 Bastion damage is procedural (no prepared break-ups). The cost of a nearby detonation on the Bastion was not re-measured in this release.
 - BG-280 gunship: the 30 mm battery may not turn onto a very distant target (34 km) in time; the 155 mm fires only at a target; the nuclear 155 mm (6 shells per warhead) was checked in the loadout, spawn and return counts, not fired, and rearming at an airbase was not exercised in game.
 - BG-280 cockpit: the ADAPT camera bezel is still engraved TAXI CAM / RADAR + RWR. The Courier's opened windscreen is not applied to the Bastion, whose windscreen is different.
@@ -364,27 +403,27 @@ under their own terms.
 
 ## AI disclosure
 
-This mod was made with the help of an AI assistant (Claude, by Anthropic). AI
-assistance was used for the runtime code, the build and test tools (including
-the Blender and Unity processing scripts) and the documentation. The author
-directed the work, chose what to keep and tested the results in the game.
+This mod was made with AI assistance: Claude (Anthropic) for earlier work,
+and Codex (OpenAI) for this hotfix. Assistance covered runtime code, build and
+test tools (including earlier Blender/Unity processing scripts), and
+documentation. The author directed the work and selected the features; this
+hotfix was exercised through automated tools in actual local game fixtures.
 
 See VALIDATION.json and SHA256SUMS.txt for the tested release inputs.
 
 ## Build the runtime source
 
-Use Windows, Windows PowerShell 5.1 or PowerShell 7, a C# compiler supporting
-the source's language version, and the managed assemblies and BepInEx from your
-own installed game. Supply csc.exe through -CompilerPath; the compiler and the
-game DLLs are not redistributed here.
+Use Windows, PowerShell 5.1 or 7, a compatible C# compiler and the managed
+assemblies/BepInEx from your own Nuclear Option 0.34.6 installation. Neither
+the compiler nor game/Unity assemblies are redistributed in the source ZIP.
 
 ```powershell
-./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.3.0-Balanced.zip'
+./Build.ps1 -GamePath 'C:/Games/Nuclear Option' -CompilerPath 'C:/SDK/Roslyn/csc.exe' -ReleaseZip 'C:/Downloads/JFD-28-Courier-0.3.1-Balanced.zip'
 ```
 
-The wrapper rebuilds the family runtime (SuperheavyGroundPhysics.dll, Courier
-and Bastion) and CurrentAirframeDamage.dll with COURIER_BALANCED_ONLY, without
-COURIER_ONLY. The model bundle is taken from the release ZIP, because its
-fingerprint is compiled into both runtimes. The airframe data DLL is frozen.
-Building the model bundle itself requires the separate authoring project; it is
-not part of this snapshot.
+Alternatively, -BundlePath may point to the unchanged `JFD-28 Courier_0.3.0.nobp`
+already extracted from that ZIP; the wrapper verifies its fingerprint and
+avoids another copy. Only the release/metadata version is 0.3.1: the immutable
+model deliberately retains its 0.3.0 file name. The separate model authoring
+project is not included. Build.ps1 rebuilds data, family and damage runtimes
+and checks all three against VALIDATION.json.

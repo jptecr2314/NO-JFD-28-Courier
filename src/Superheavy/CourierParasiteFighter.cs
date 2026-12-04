@@ -37,11 +37,15 @@ namespace Japensou.NuclearOption.CurrentDamage
         internal static readonly string[] FamilyKeys = { NativeKey, "JP_FS20_A", "JP_FS20_AHS", "JP_FS20_CTOL", "JP_FS20_CHS", "JP_FS20_T", "JP_FS20_NA" };
         private static readonly Dictionary<string, WeaponMount> Mounts = new Dictionary<string, WeaponMount>();
         private static GameObject templates;
+        private static readonly AccessTools.FieldRef<WeaponStation,int> StationWeaponIndex =
+            AccessTools.FieldRefAccess<WeaponStation,int>("weaponIndex");
         private static BepInEx.Configuration.ConfigEntry<string> cfgAircraft, cfgWeapons;
         private static BepInEx.Configuration.ConfigEntry<float> cfgFuel;
 
         internal static void Install(Harmony h)
         {
+            h.Patch(AccessTools.Method(typeof(WeaponStation), nameof(WeaponStation.LaunchMount)),
+                prefix: new HarmonyMethod(typeof(CourierParasiteFighter), nameof(BeforeLaunch)));
             // dfna-20261129-230808: SpawnWeapons alone never reached the host on the probe's spawn; OnStartClient (as the
             // ground cargo uses) is the main hook, SpawnWeapons stays as a second chance (the host is added once).
             h.Patch(AccessTools.Method(typeof(Aircraft), "OnStartClient"),
@@ -56,6 +60,16 @@ namespace Japensou.NuclearOption.CurrentDamage
         }
 
         // ---- configuration (the panel's choice) ----
+        private static bool BeforeLaunch(WeaponStation __instance)
+        {
+            int i = StationWeaponIndex(__instance);
+            // Native LaunchMount advances its weapon cursor even if Weapon.Fire
+            // refuses. Reject this one custom weapon before that transaction so
+            // a low/slow attempt cannot strand the still-loaded fighter.
+            return i < 0 || i >= __instance.Weapons.Count ||
+                !(__instance.Weapons[i] is CourierDorsalFighter fighter) || fighter.CanLaunch();
+        }
+
         internal static bool BindConfig()
         {
             if (cfgAircraft != null) return true;
@@ -762,15 +776,21 @@ namespace Japensou.NuclearOption.CurrentDamage
         public override int GetFullAmmo() => standalone ? 1 : 0;
         public override float GetMass() => 0f;
 
+        internal bool CanLaunch()
+        {
+            if (!loaded || launching || carrier == null || !standalone) return false;
+            if (!placed || model == null) { CourierParasiteFighter.Report(carrier, "Dorsal fighter not ready."); return false; }
+            if (under != null && under.IsDetached()) { CourierParasiteFighter.Report(carrier, "Dorsal fighter lost with its mount."); return false; }
+            if (!carrier.IsServer) { CourierParasiteFighter.Report(carrier, "Fighter launch needs the host."); return false; }
+            float speed = carrier.rb != null ? carrier.rb.velocity.magnitude : 0f;
+            if (carrier.radarAlt < 150f) { CourierParasiteFighter.Report(carrier, "Fighter launch: climb above 150 m."); return false; }
+            if (speed < 90f) { CourierParasiteFighter.Report(carrier, "Fighter launch: fly faster than 320 km/h."); return false; }
+            return true;
+        }
+
         public override void Fire(Unit owner, Unit target, Vector3 inheritedVelocity, WeaponStation weaponStation, GlobalPosition aimpoint)
         {
-            if (!loaded || launching || carrier == null || !standalone) return;
-            if (!placed || model == null) { CourierParasiteFighter.Report(carrier, "Dorsal fighter not ready."); return; }
-            if (under != null && under.IsDetached()) { CourierParasiteFighter.Report(carrier, "Dorsal fighter lost with its mount."); return; }
-            if (!carrier.IsServer) { CourierParasiteFighter.Report(carrier, "Fighter launch needs the host."); return; }
-            float speed = carrier.rb != null ? carrier.rb.velocity.magnitude : 0f;
-            if (carrier.radarAlt < 150f) { CourierParasiteFighter.Report(carrier, "Fighter launch: climb above 150 m."); return; }
-            if (speed < 90f) { CourierParasiteFighter.Report(carrier, "Fighter launch: fly faster than 320 km/h."); return; }
+            if (!CanLaunch()) return;
             this.weaponStation = weaponStation; lastFired = Time.timeSinceLevelLoad;
             StartCoroutine(LiftAndLaunch());
         }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -122,7 +122,8 @@ namespace Japensou.NuclearOption.Superheavy
     }
     internal sealed class WeaponPlanResolveResult
     {
-        // Failed/budget-limited attempts return the original complete draft.
+        // Failed attempts return the original complete draft. A bounded fill
+        // succeeds only after validating its complete accepted draft.
         // Resolving never discards stock. Direct-drop release order is rebuilt
         // from the physical lower layers before the upper layers.
         internal bool Success,BudgetExhausted;
@@ -437,29 +438,45 @@ namespace Japensou.NuclearOption.Superheavy
             using(var budget=CancellationTokenSource.CreateLinkedTokenSource(g.ValidationCancellation))
             {
                 budget.CancelAfter(maxMilliseconds);
+                var clock=System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
-                    var local=CloneGeometryForValidation(g,budget.Token);
-                    var ordered=OrderedForRelease(original,local);var initial=TryValidate(ordered,local);
-                    if(!initial.CanApplyNative){result.Validation=initial;result.Reason="Resolve the current draft's conflicts before adding items.";return result;}
-                    var proof=new PackingProof(local);
-                    foreach(var item in ordered)if(!proof.Add(item))throw new InvalidOperationException("Validated baseline lost its incremental packing proof.");
-                    int target=Math.Min(requested,maxItems-original.Length);
-                    var placed=new WeaponPlacement[maxItems];var assigned=new bool[maxItems];
-                    for(int i=0;i<ordered.Length;i++){placed[i]=ordered[i];assigned[i]=true;}
-                    var source=new WeaponPlacement(spec,0,0,spec.DefaultY);
-                    foreach(var candidate in ResolveCandidates(source,placed,assigned,local,false))
+                    using(var search=CancellationTokenSource.CreateLinkedTokenSource(budget.Token))
                     {
-                        Cancel(local);result.CandidatesTested++;
-                        if(!proof.Add(candidate))continue;
-                        int at=original.Length+result.ItemsAdded;placed[at]=candidate;assigned[at]=true;
-                        result.ItemsAdded++;g.ValidationProgress?.Invoke(result.ItemsAdded,target);Cancel(g);Cancel(local);
-                        if(result.ItemsAdded>=target)break;
+                        var local=CloneGeometryForValidation(g,search.Token);
+                        var ordered=OrderedForRelease(original,local);var initial=TryValidate(ordered,local);
+                        if(!initial.CanApplyNative){result.Validation=initial;result.Reason="Resolve the current draft's conflicts before adding items.";return result;}
+                        var proof=new PackingProof(local);
+                        foreach(var item in ordered)if(!proof.Add(item))throw new InvalidOperationException("Validated baseline lost its incremental packing proof.");
+                        int target=Math.Min(requested,maxItems-original.Length);
+                        var placed=new WeaponPlacement[maxItems];var assigned=new bool[maxItems];
+                        for(int i=0;i<ordered.Length;i++){placed[i]=ordered[i];assigned[i]=true;}
+                        var source=new WeaponPlacement(spec,0,0,spec.DefaultY);
+                        int remaining=Math.Max(1,maxMilliseconds-(int)Math.Min(maxMilliseconds,clock.ElapsedMilliseconds));
+                        search.CancelAfter(Math.Max(1,remaining*3/5));
+                        bool searchLimited=false;
+                        try
+                        {
+                            foreach(var candidate in ResolveCandidates(source,placed,assigned,local,false))
+                            {
+                                Cancel(local);result.CandidatesTested++;
+                                if(!proof.Add(candidate))continue;
+                                int at=original.Length+result.ItemsAdded;placed[at]=candidate;assigned[at]=true;
+                                result.ItemsAdded++;g.ValidationProgress?.Invoke(result.ItemsAdded,target);Cancel(g);Cancel(local);
+                                if(result.ItemsAdded>=target)break;
+                            }
+                        }
+                        catch(OperationCanceledException) when(!budget.IsCancellationRequested&&search.IsCancellationRequested)
+                        {searchLimited=true;}
+                        // A cancelled candidate never enters PackingProof. Reserve
+                        // time to independently validate the COMPLETE accepted plan.
+                        var packed=proof.Items;var final=TryValidate(packed,CloneGeometryForValidation(g,budget.Token));
+                        if(!final.CanApplyNative){result.ItemsAdded=0;result.Validation=final;result.Reason="No complete addition was proven; original draft retained.";return result;}
+                        result.Success=true;result.Items=packed;result.Validation=final;
+                        result.BudgetExhausted=searchLimited;
+                        result.Reason="Added "+result.ItemsAdded+" item(s); complete capsule, deployment and lower-first release checks passed."+
+                            (searchLimited?" Search time reached; repeat Fill available to continue.":"");return result;
                     }
-                    var packed=proof.Items;var final=TryValidate(packed,local);
-                    if(!final.CanApplyNative){result.ItemsAdded=0;result.Validation=final;result.Reason="No complete addition was proven; original draft retained.";return result;}
-                    result.Success=true;result.Items=packed;result.Validation=final;
-                    result.Reason="Added "+result.ItemsAdded+" item(s); complete capsule, deployment and lower-first release checks passed.";return result;
                 }
                 catch(OperationCanceledException) when(!g.ValidationCancellation.IsCancellationRequested&&budget.IsCancellationRequested)
                 {result.ItemsAdded=0;result.BudgetExhausted=true;result.Reason="Packing time budget reached; original complete draft retained.";return result;}

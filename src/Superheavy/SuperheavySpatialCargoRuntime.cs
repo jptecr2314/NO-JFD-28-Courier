@@ -124,7 +124,9 @@ namespace Japensou.NuclearOption.Superheavy
                 yield return AccessTools.DeclaredMethod(codec, "_Read_" + LoadoutType);
             }
 
-            private static int Capacity() => GameManager.gameState == GameState.SinglePlayer
+            // The encyclopedia also serializes the Courier's 19 slots through
+            // a local server. Remote sessions retain their existing limit.
+            private static int Capacity() => GameManager.gameState == GameState.SinglePlayer || GameManager.gameState == GameState.Encyclopedia
                 ? Math.Max(SetCount, SuperheavySpatialWeaponsRuntime.ArmsSetCount) : FirstNewWeaponSet;
 
             private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

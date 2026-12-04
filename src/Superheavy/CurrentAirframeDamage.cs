@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,7 +56,7 @@ namespace Japensou.NuclearOption.CurrentDamage
             try
             {
                 if(!GameAssemblyMatches()||!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("br.japensou.nuclearoption.superheavy.groundphysics",out var family)||Hash(family.Location)!=CurrentDamageContract.FamilyRuntimeSha256)throw new InvalidOperationException("Game/interface runtime differs from this candidate's pinned ABI.");
-                NativePartitionIntegration.Initialize(harmony);FreshStructureDamage.Install(harmony);
+                NativePartitionIntegration.Initialize(harmony);FreshStructureDamage.Install(harmony);CourierHangarDeparture.Install(harmony);
                 NativePartitionIntegration.IntegrationReady=true;
                 Log.LogInfo("Own structural damage ready: explicit fresh-structure profiles; coherent native repair transactions; no old skeleton, damage thresholds, effects or 23-part fallback.");
             }

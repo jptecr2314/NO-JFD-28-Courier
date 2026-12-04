@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -55,6 +55,17 @@ namespace Japensou.NuclearOption.Superheavy
                 RectTransform row = null;
                 try
                 {
+                    if (SuperheavySpatialWeaponsRuntime.UsesNativeBaySelectors(___aircraft))
+                    {
+                        // Keep the real Forward/Mid/Rear armament cards usable.
+                        // Removed ventral stations stay hidden, with restoration
+                        // handled identically when another aircraft is selected.
+                        row = At(OrganizerName, ___backgroundTransform, 0f, 0f, 0f, 0f);
+                        row.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                        row.gameObject.AddComponent<LegacyVisibility>().Hide(___weaponSelectors?
+                            .Where((s,i) => s != null && (i == 5 || i == 6)).Select(s => s.gameObject));
+                        return;
+                    }
                     // Runtime explicitly grants ownership of just the three
                     // former chamber controls. Defense/wing/livery controls stay native.
                     if (!SuperheavySpatialWeaponsRuntime.CanManage(__instance, ___aircraft)) return;
@@ -208,7 +219,7 @@ namespace Japensou.NuclearOption.Superheavy
                 across = Input(At("WeaponAcrossInput", panel, 448f, 258f, 153f, 29f), style, "0.0");
                 along = Input(At("WeaponAlongInput", panel, 615f, 258f, 153f, 29f), style, "0.0");
                 height = Input(At("WeaponHeightInput", panel, 782f, 258f, 160f, 29f), style, "0.0");
-                across.onEndEdit.AddListener(_ => EditCoordinates()); along.onEndEdit.AddListener(_ => EditCoordinates()); height.onEndEdit.AddListener(_ => EditCoordinates());
+                across.onEndEdit.AddListener(_ => EditCoordinates(0)); along.onEndEdit.AddListener(_ => EditCoordinates(1)); height.onEndEdit.AddListener(_ => EditCoordinates(2));
                 rotate = Button(At("RotateWeaponButton", panel, 448f, 210f, 154f, 34f), style, "Rotate 90°"); rotate.onClick.AddListener(Rotate);
                 earlier = Button(At("EarlierWeaponButton", panel, 618f, 210f, 154f, 34f), style, "Release earlier"); earlier.onClick.AddListener(() => Reorder(-1));
                 later = Button(At("LaterWeaponButton", panel, 788f, 210f, 154f, 34f), style, "Release later"); later.onClick.AddListener(() => Reorder(1));
@@ -267,7 +278,7 @@ namespace Japensou.NuclearOption.Superheavy
                     if (!child.name.StartsWith("WeaponItem", StringComparison.Ordinal)) { child.gameObject.SetActive(false); UnityEngine.Object.Destroy(child.gameObject); }
                 DrawBay();
                 if (blocks.Count > 0) RebuildDeck();
-                zoomLabel.text = "Drag items · Scroll to pan · Snap 0.1 m";
+                zoomLabel.text = "Drag: snap 0.1 m · Fields: exact metres";
             }
             private void DrawBay()
             {
@@ -350,7 +361,8 @@ namespace Japensou.NuclearOption.Superheavy
                 { RefreshControls(); Report("The aircraft changed during packing. Repeat the batch.", true); return; }
                 draft.Clear(); draft.AddRange(result.Items); selected = draft.Count - 1; dirty |= result.ItemsAdded > 0;
                 validation = result.Validation; fullValidation = true; RebuildDeck();
-                ReportValidation("Added " + result.ItemsAdded + ". Complete layout and release sequence checked. Apply to commit.", true);
+                ReportValidation("Added " + result.ItemsAdded + ". Complete layout and release sequence checked. Apply to commit." +
+                    (result.BudgetExhausted ? " Repeat Fill available to continue packing." : ""), true);
             }
             private void ClearAll()
             {
@@ -389,12 +401,17 @@ namespace Japensou.NuclearOption.Superheavy
                 var p = draft[selected]; draft.RemoveAt(selected); draft.Insert(next, p); selected = next; dirty = true;
                 RebuildDeck(); ValidateAndReport("Release/deployment order changed.");
             }
-            private void EditCoordinates()
+            private void EditCoordinates(int axis)
             {
                 if (updating || selected < 0 || selected >= draft.Count) return;
-                if (!Number(across.text, out float x) || !Number(along.text, out float z) || !Number(height.text, out float y))
+                var p = draft[selected];
+                var text = axis == 0 ? across.text : axis == 1 ? along.text : height.text;
+                if (!Number(text, out float value))
                 { RefreshControls(); Report("Enter distances in metres.", true); return; }
-                var p = draft[selected]; var next = new WeaponPlacement(p.Spec, Snap(x), Snap(z), p.Spec.HeightAdjustable ? Snap(y) : p.Spec.DefaultY, p.Rotation90);
+                // Numeric coordinates preserve explicit precision and the two
+                // untouched axes. Only pointer dragging uses the 0.1 m grid.
+                var next = new WeaponPlacement(p.Spec, axis == 0 ? value : p.X,
+                    axis == 1 ? value : p.Z, p.Spec.HeightAdjustable ? axis == 2 ? value : p.Y : p.Spec.DefaultY, p.Rotation90);
                 if (RejectGunConflict(next)) { RefreshControls(); return; }
                 CancelValidation(); draft[selected] = next;
                 dirty = true; RebuildDeck(); ValidateAndReport("Position changed.");
@@ -646,9 +663,9 @@ namespace Japensou.NuclearOption.Superheavy
                 selectionDetails.text = have ? $"{selected + 1}. {draft[selected].Spec.Label}\n{Details(draft[selected].Spec)}\nTop above floor: {draft[selected].Y + draft[selected].Spec.Height:0.00} m" +
                     (draft[selected].Spec.HeightAdjustable ? "" : " · fixed height") : "Select an item on the map or in the list.\nDrag to move it; edit height to use another level.";
                 updating = true;
-                across.SetTextWithoutNotify(have ? draft[selected].X.ToString("0.0", CultureInfo.CurrentCulture) : "");
-                along.SetTextWithoutNotify(have ? draft[selected].Z.ToString("0.0", CultureInfo.CurrentCulture) : "");
-                height.SetTextWithoutNotify(have ? draft[selected].Y.ToString("0.0", CultureInfo.CurrentCulture) : ""); updating = false;
+                across.SetTextWithoutNotify(have ? draft[selected].X.ToString("G9", CultureInfo.CurrentCulture) : "");
+                along.SetTextWithoutNotify(have ? draft[selected].Z.ToString("G9", CultureInfo.CurrentCulture) : "");
+                height.SetTextWithoutNotify(have ? draft[selected].Y.ToString("G9", CultureInfo.CurrentCulture) : ""); updating = false;
                 double kg = validation?.TotalMassKg ?? draft.Sum(p => (double)p.Spec.MassKg);
                 mass.text = $"Armament mass   {kg / 1000d:0.0} t";
                 mass.color = LabelColor;

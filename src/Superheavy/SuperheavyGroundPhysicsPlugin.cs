@@ -238,6 +238,16 @@ namespace Japensou.NuclearOption.Superheavy
         {
             private static bool Prefix(Aircraft __instance)
             {
+                // The encyclopedia spawns through the normal aircraft spawner
+                // before it clears networked. Keep this display clone together
+                // before native complex physics unparents its structural parts.
+                // Mission/editor aircraft retain their normal breakable joints.
+                if (GameManager.gameState == GameState.Encyclopedia && __instance != null && IsFamily(__instance.definition))
+                {
+                    __instance.SetSimplePhysics();
+                    if (__instance.rb != null) __instance.rb.isKinematic = true;
+                    return false;
+                }
                 if (!IsPrototype(__instance) || (__instance.networked && !__instance.LocalSim))
                     return true;
 

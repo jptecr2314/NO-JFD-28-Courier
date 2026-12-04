@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Logging;
@@ -116,6 +116,8 @@ namespace Japensou.NuclearOption.Superheavy
         }
         private bool ReadGates()
         {
+            var current=SuperheavyForwardStowBay.Get(owner);
+            if(current!=null){gates=current.Gates;leaves=current.Meshes;return gates.Length>0&&leaves.Length>0;}
             gates=SuperheavyNativeDamage.Components<BayDoor>(owner,true).Where(g=>g.name=="SHGT_BombBayGate_Cell1"||g.name=="SHGT_BombBayGate_Cell2").ToArray();
             leaves=SuperheavyNativeDamage.Components<Transform>(owner).Where(t=>t.name=="SHGT_BombBayMotion_Cell1"||t.name=="SHGT_BombBayMotion_Cell2")
                 .SelectMany(t=>t.GetComponentsInChildren<MeshFilter>(true)).Where(f=>f.sharedMesh!=null).ToArray();
@@ -242,8 +244,12 @@ namespace Japensou.NuclearOption.Superheavy
         private static class LaunchPatch
         {
             [HarmonyPriority(Priority.First)]
-            private static bool Prefix(WeaponStation __instance,Unit __0,Unit __1,GlobalPosition __2)
+            private static bool Prefix(WeaponStation __instance,Unit __0,Unit __1,GlobalPosition __2,bool __runOriginal)
             {
+                // HarmonyX still invokes this prefix after the battery queues
+                // a blocked launch. Do not latch Busy before that interlock
+                // has retracted the guns and replays the native request.
+                if(!__runOriginal)return false;
                 if(!(__0 is Aircraft a)||!Simulated(a)||!__instance.Weapons.OfType<MountedMissile>().Any(w=>SuperheavySpatialWeaponsRuntime.IsSpatialStore(w)))return true;
                 var feed=a.GetComponent<SuperheavySpatialWeaponFeed>()??a.gameObject.AddComponent<SuperheavySpatialWeaponFeed>();
                 if(feed.launching&&feed.station==__instance)return true;

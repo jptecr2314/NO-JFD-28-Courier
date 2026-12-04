@@ -358,6 +358,7 @@ namespace Japensou.NuclearOption.Superheavy
         private static WeaponPlanGeometry MeasureGeometry(Aircraft aircraft,Cache cache)
         {
             cache.GeometryFailure=null;
+            var forward=SuperheavyForwardStowBay.Get(aircraft);
             var marker=SuperheavyNativeDamage.Components<Transform>(aircraft).FirstOrDefault(t=>t.name=="SHGT_BomberFeedEnvelope");if(marker==null){cache.GeometryFailure="SHGT_BomberFeedEnvelope marker missing";return null;}
             var b=BoxMarker(marker,aircraft.transform);var geometry=new WeaponPlanGeometry{LeftX=b.Min.X,FrontZ=b.Max.Z,FloorY=b.Min.Y,
                 Width=b.Max.X-b.Min.X,Length=b.Max.Z-b.Min.Z,Height=b.Max.Y-b.Min.Y,Clearance=.003f,RoutingStep=.25f};
@@ -377,6 +378,7 @@ namespace Japensou.NuclearOption.Superheavy
             bool hasOuter=all.Any(f=>Names(f).Any(Outer)&&Authored(f)!=null&&Authored(f).vertexCount>0);
             foreach(var filter in all)
             {
+                if(forward!=null&&forward.Meshes.Contains(filter))continue;
                 if(InsideGunCapsule(filter.transform,aircraft.transform))continue;
                 var names=Names(filter);string name=names.FirstOrDefault(n=>Outer(n)||Inner(n)||n.StartsWith("SHGT_BombBay")||n.IndexOf("Bulkhead",StringComparison.OrdinalIgnoreCase)>=0)??names.FirstOrDefault()??filter.name;
                 bool tank=name.StartsWith("SHGT_FuelGeometry__",StringComparison.Ordinal);
@@ -417,7 +419,7 @@ namespace Japensou.NuclearOption.Superheavy
             if(!liner||walls.Count==0||containment.Count==0){cache.GeometryFailure="measured boundary incomplete: liner="+liner+", wallTriangles="+walls.Count+", outerSkinTriangles="+containment.Count;return null;}
             geometry.DirectDropOnly=transforms.Any(t=>t.name=="SHGT_DirectDropBay");
             geometry.MinimumY=minimum;geometry.Walls=walls.ToArray();geometry.ContainmentWalls=containment.ToArray();
-            foreach(var obstacle in transforms.Where(t=>t.name.StartsWith("SHGT_BomberFeedBlocker_",StringComparison.Ordinal)&&!InsideGunCapsule(t,aircraft.transform)))blocks.Add(BoxMarker(obstacle,aircraft.transform));
+            if(forward==null)foreach(var obstacle in transforms.Where(t=>t.name.StartsWith("SHGT_BomberFeedBlocker_",StringComparison.Ordinal)&&!InsideGunCapsule(t,aircraft.transform)))blocks.Add(BoxMarker(obstacle,aircraft.transform));
             geometry.StaticBlockers=blocks.Where(Valid).ToArray();
             var continuous=transforms.FirstOrDefault(t=>t.name=="SHGT_BomberFeedExit_Continuous");
             var exits=continuous!=null?new[]{continuous}:Enumerable.Range(1,2).Select(n=>transforms.FirstOrDefault(t=>t.name=="SHGT_BomberFeedExit_Cell"+n)).Where(t=>t!=null).ToArray();
@@ -429,9 +431,13 @@ namespace Japensou.NuclearOption.Superheavy
             var curtainMarker=transforms.FirstOrDefault(t=>t.name=="SHGT_BayCurtain_R9"||t.name=="SHGT_BayCurtain_R10");
             int expectedLeaves=curtainMarker!=null?Mathf.RoundToInt(curtainMarker.localScale.x):12;
             geometry.DoorSweepMeasured=expectedLeaves>=2&&expectedLeaves<=256&&geometry.OpenDoorObstacles.Length==expectedLeaves&&geometry.DoorSweeps.Length>=expectedLeaves*100;
+            if(forward!=null)SuperheavyForwardStowBay.Apply(geometry,forward);
             geometry.CatalogSourceHash=string.Join("/",GetCatalog(aircraft).Select(s=>s.MeasurementSourceHash));
             using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream))
             {
+                writer.Write(forward==null?"roll-top":"forward-stow-v2-bay-boundary");
+                foreach(float f in new[]{geometry.LeftX,geometry.FrontZ,geometry.FloorY,geometry.Width,geometry.Length,geometry.Height,geometry.MinimumY,geometry.OuterClearY})writer.Write(f);
+                foreach(var exit in geometry.ExitZones){writer.Write(exit.Cell);writer.Write(exit.Left);writer.Write(exit.Right);writer.Write(exit.Aft);writer.Write(exit.Front);}
                 foreach(var t in geometry.Walls)foreach(var p in new[]{t.A,t.B,t.C}){writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);}
                 foreach(var v in geometry.StaticBlockers.Concat(geometry.DoorSweeps).Concat(geometry.OpenDoorObstacles))foreach(float f in new[]{v.Min.X,v.Min.Y,v.Min.Z,v.Max.X,v.Max.Y,v.Max.Z})writer.Write(f);
                 writer.Flush();using(var sha=SHA256.Create())geometry.GeometrySourceHash=BitConverter.ToString(sha.ComputeHash(stream.ToArray())).Replace("-","");

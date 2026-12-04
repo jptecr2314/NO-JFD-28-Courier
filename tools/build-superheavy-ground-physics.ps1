@@ -1,8 +1,9 @@
-param(
+﻿param(
     [string]$GamePath = 'C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option',
     [string]$OutputDirectory = 'D:\Build\Superheavy\ground-runtime',
     [string]$Version,
     [string]$BundleFileName,
+    [string]$BundleFingerprintPath,
     [switch]$BakedAirframes,
     [switch]$CourierOnly,
     [string]$CompilerPath
@@ -28,6 +29,7 @@ $sources = @('SuperheavyGroundPhysicsPlugin.cs', 'SuperheavyGroundVisuals.cs', '
     'SuperheavyFlightDynamics.cs', 'SuperheavyNativeDamage.cs', 'SuperheavyDamageRuntime.cs', 'SuperheavyDamageEvents.cs', 'SuperheavySurfaceDamage.cs', 'SurfaceDamageCut.cs', 'SuperheavyExternalCamera.cs', 'SuperheavyFamilyMenu.cs', 'SuperheavyFamilyCompatibility.cs', 'SuperheavyGunship.cs', 'SuperheavyBomberFeed.cs') |
     ForEach-Object { Join-Path $root ('src\Superheavy\' + $_) }
 $sources += Join-Path $root 'src\Superheavy\SuperheavyVariantOverlayLayout.cs'
+$sources += Join-Path $root 'src\Superheavy\SuperheavyForwardStowBay.cs'
 $output = Join-Path $OutputDirectory 'SuperheavyGroundPhysics.dll'
 if($BakedAirframes){
     $sources=@($sources | Where-Object {(Split-Path -Leaf $_) -notin @('SuperheavyDamageRuntime.cs','SuperheavyDamageEvents.cs','SuperheavySurfaceDamage.cs','SurfaceDamageCut.cs','SuperheavyPortableBundle.cs','SuperheavyBayArmor.cs')})
@@ -36,7 +38,8 @@ if($BakedAirframes){
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 if(!$Version){$Version=[string](Get-Content -LiteralPath (Join-Path $root 'packaging\courier-family\meta.json') -Raw|ConvertFrom-Json).artifact.version}
 $bundleName=if($BundleFileName){$BundleFileName}else{'JFD-28 Courier_'+$Version+'.nobp'}
-$bundle=Join-Path $OutputDirectory $bundleName
+$bundle=if($BundleFingerprintPath){[IO.Path]::GetFullPath($BundleFingerprintPath)}else{Join-Path $OutputDirectory $bundleName}
+if($BundleFingerprintPath -and (!(Test-Path -LiteralPath $bundle) -or (Split-Path -Leaf $bundle) -ne $bundleName)){throw 'Pinned bundle fingerprint path is missing or has a different file name.'}
 $bundleHash=if(Test-Path -LiteralPath $bundle){(Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash}else{''}
 $fingerprint=Join-Path $OutputDirectory 'SuperheavyPortableBundleFingerprint.g.cs'
 $fingerprintSource='namespace Japensou.NuclearOption.Superheavy { internal static class SuperheavyPortableBundleFingerprint { internal const string FileName="'+$bundleName+'"; internal const string Sha256="'+$bundleHash+'"; } }'

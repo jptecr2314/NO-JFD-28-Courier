@@ -245,7 +245,8 @@ namespace Japensou.NuclearOption.Superheavy
             if (required.Count == 0) { Fail("no native bay gate references authored for the gun cradle"); return; }
             if(SuperheavyNativeDamage.Components<Transform>(owner).Any(t=>t.name=="SHGT_DirectDropBay")){required.Clear();required.Add("SHGT_BombBayGate_Cell1");}
             gates = SuperheavyNativeDamage.Components<BayDoor>(owner,true).Where(g => required.Contains(g.name)).ToArray();
-            if (gates.Length != required.Count) { Fail("authored gun cradle references missing native bay gates"); return; }
+            var currentBay=SuperheavyForwardStowBay.Get(owner);if(currentBay!=null)gates=currentBay.Gates;
+            if (gates.Length == 0 || currentBay==null&&gates.Length != required.Count) { Fail("authored gun cradle references missing native bay gates"); return; }
             foreach(var gun in modules.SelectMany(m=>m.Guns).Where(g=>g!=null&&g.info!=null&&g.info.name.StartsWith("BG280G_",StringComparison.Ordinal)).Distinct())
             {
                 float outbound=RecoilOutRate(gun),before=RecoilReturnRate(gun);
