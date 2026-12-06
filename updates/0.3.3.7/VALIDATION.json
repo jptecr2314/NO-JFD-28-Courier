@@ -1,0 +1,71 @@
+{
+  "version": "0.3.3.7",
+  "gameVersion": "0.34.6",
+  "baseVersions": [
+    "0.3.3",
+    "0.3.3.5",
+    "0.3.3.6"
+  ],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "1BAD3E1D1274DE286A190E34B50791F9E9412C11C5CE5204C59B5CA9A44DD659"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "4A3117EFDEE330A18E38243416572BEAA4E12DD416F5DAD5DCE8EF7C54AF0A7C"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "7C87F62653FC900911A4659C562D47AF9C87D27AEA7B3A2A154584100EFAE8D0"
+    },
+    {
+      "name": "meta.json",
+      "sha256": "2946AA60DDED603A4C4B79F674E21C7C3787092600E8DBD8FA482DA51ED447C7"
+    },
+    {
+      "name": "README.txt",
+      "sha256": "9179611909DE6EE5A20245C52B25406E075A33D40629926EA60B3BB158A4F523"
+    }
+  ],
+  "validation": {
+    "poweredHeat": {
+      "test": "Offline, Heartland, Maris Airport, BDF Navy, full throttle command",
+      "rpmRatio": 0.888,
+      "thrustNewtonsPerEngine": 679908,
+      "aftParticlesPerEngine": [
+        17,
+        17
+      ],
+      "binarySha256": "4A3117EFDEE330A18E38243416572BEAA4E12DD416F5DAD5DCE8EF7C54AF0A7C"
+    },
+    "priorDuctDamageCheck": {
+      "run": "aac29-fan-duct-20261206",
+      "testedCurrentAirframeDamageSha256": "37EED50213D21D0E0C298EB5EC3DCBDEBF2D436400513CA887DEF192B4AC8A0C",
+      "detachAndRepair": true
+    },
+    "inherited0336Evidence": {
+      "run": "courier-family-0336-20261205-224358",
+      "mixedNativeReleases": {
+        "jp_bg280_spatial_piledriver_1": 2,
+        "jp_bg280_spatial_pab125_1": 1,
+        "bomb_250_internal": 1,
+        "bomb_250_glide_internal": 1,
+        "bomb_500_internal": 1,
+        "jp_bg280_spatial_auger_1": 1,
+        "AShM1_internal": 1,
+        "jp_bg280_spatial_tusko_1": 1
+      },
+      "migratedGbmRounds": 10,
+      "migratedLegacyPairs": true,
+      "loadedBastionAGM99": 649,
+      "loadedBastionDetachedParts": 0
+    }
+  }
+}
