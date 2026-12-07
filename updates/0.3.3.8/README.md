@@ -9,7 +9,7 @@
 
 Requires Nuclear Option 0.34.6, BepInEx, Blueprinter, HeavyHangar and a Courier family 0.3.3, 0.3.3.5, 0.3.3.6 or 0.3.3.7 base with the original model bundle and airframe data. Start with the [0.3.3 base](https://github.com/jptecr2314/NO-JFD-28-Courier/releases/tag/v0.3.3) if needed. Close the game, extract the update to its own folder and run Install.ps1 with the GamePath parameter. The installer backs up the previous plugin files. Multiplayer is unsupported.
 
-See VALIDATION.json for the game trials and the tested runtime hashes. Credits are in THIRD_PARTY_NOTICES.md.
+See VALIDATION.json for the game trials and the tested runtime hashes. Credits are in THIRD_PARTY_NOTICES.md. This update received AI assistance.
 
 ## Reproduce the runtime DLLs
 
