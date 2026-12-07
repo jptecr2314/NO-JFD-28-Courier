@@ -1,0 +1,61 @@
+{
+  "version": "0.3.3.8",
+  "gameVersion": "0.34.6",
+  "baseVersions": [
+    "0.3.3",
+    "0.3.3.5",
+    "0.3.3.6",
+    "0.3.3.7"
+  ],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "1BAD3E1D1274DE286A190E34B50791F9E9412C11C5CE5204C59B5CA9A44DD659"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "00FF15CEB384988E51B89399C5EE5888E55974D05634C76BFEBBDBE9F7EF1CA0"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "AA9784A89C14BA92946317F26384E10475E34B826F495F73951E1ACE9BA34D1E"
+    },
+    {
+      "name": "meta.json",
+      "sha256": "048D694A739DEFAD181EF7EEB5755FF38D0C59AD89C2DBF3F9498D99534F8897"
+    },
+    {
+      "name": "README.txt",
+      "sha256": "BFF37B933B75001EC92C66F972DDA0722FA38B46A57373F9DFE9166B177A93ED"
+    }
+  ],
+  "validation": {
+    "releasePair": {
+      "stoppedWhenTriggerReleased": true,
+      "measuredSeconds": [
+        0.417,
+        0.433,
+        0.417,
+        0.433
+      ],
+      "familyRuntimeSha256": "AA9784A89C14BA92946317F26384E10475E34B826F495F73951E1ACE9BA34D1E",
+      "minimumSeconds": 0.4,
+      "nativeProjectiles": 6,
+      "currentAirframeDamageSha256": "00FF15CEB384988E51B89399C5EE5888E55974D05634C76BFEBBDBE9F7EF1CA0",
+      "scenario": "Six AShM-300 with fully open bay in Heartland, trigger held in two bursts with a pause",
+      "partsLost": 0
+    },
+    "earlierBenchRuns": {
+      "wreckScale": "Courier and Bastion impact with Dynamo; Courier, Bastion and AAC-29 water impact",
+      "mixedBay": "9 native releases including 2 Piledrivers; 4.04 s first with closed bay",
+      "displayArt": "AAC-29 empty ortho thumbnail, 17 native damage regions, separate engine fire alerts",
+      "flightAssist": "AAC-29 light and loaded; loaded runway start; both engine sides and partially damaged control surfaces across the family"
+    }
+  }
+}

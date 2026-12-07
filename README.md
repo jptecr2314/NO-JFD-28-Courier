@@ -1,5 +1,7 @@
 # JFD-28 Courier 0.3.3 [0.34.6]
 
+**Current update** · [0.3.3.8 Balanced](https://github.com/jptecr2314/NO-JFD-28-Courier/releases/tag/v0.3.3.8). For the runtime changes, installation and builds, see the [0.3.3.8 update notes](updates/0.3.3.8/README.md).
+
 JFD-28 Courier and BG-280 Bastion for Nuclear Option 0.34.6, in one package.
 **Balanced is fixed**; the Performance/Detailed choices are not included. Both
 aircraft are picked from the same JFD/BG entry of the aircraft menu.
