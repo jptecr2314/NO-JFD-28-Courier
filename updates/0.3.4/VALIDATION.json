@@ -1,0 +1,381 @@
+{
+  "version": "0.3.4",
+  "gameVersion": "0.34.6",
+  "baseVersions": [
+    "0.3.3",
+    "0.3.3.5",
+    "0.3.3.6",
+    "0.3.3.7",
+    "0.3.3.8"
+  ],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "1BAD3E1D1274DE286A190E34B50791F9E9412C11C5CE5204C59B5CA9A44DD659"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "110B6253B4F285C45BE5BD8637B73859CE8393D4E41088194C778FD75E4CCF93"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "AA9784A89C14BA92946317F26384E10475E34B826F495F73951E1ACE9BA34D1E"
+    },
+    {
+      "name": "meta.json",
+      "sha256": "69D8BC72C43ED73ACF73EFEE170702D8B9B941EC00344061849B1E7B50AC6C6A"
+    },
+    {
+      "name": "README.txt",
+      "sha256": "3048E6280BB33C1059FB6AC8003275770FF272F5F0350334BB6CDC459797F043"
+    }
+  ],
+  "validation": {
+    "releasePair": {
+      "stoppedWhenTriggerReleased": true,
+      "measuredSeconds": [
+        0.417,
+        0.433,
+        0.417,
+        0.433
+      ],
+      "familyRuntimeSha256": "AA9784A89C14BA92946317F26384E10475E34B826F495F73951E1ACE9BA34D1E",
+      "minimumSeconds": 0.4,
+      "nativeProjectiles": 6,
+      "currentAirframeDamageSha256": "00FF15CEB384988E51B89399C5EE5888E55974D05634C76BFEBBDBE9F7EF1CA0",
+      "scenario": "Six AShM-300 with fully open bay in Heartland, trigger held in two bursts with a pause",
+      "partsLost": 0
+    },
+    "earlierBenchRuns": {
+      "wreckScale": "Courier and Bastion impact with Dynamo; Courier, Bastion and AAC-29 water impact",
+      "mixedBay": "9 native releases including 2 Piledrivers; 4.04 s first with closed bay",
+      "displayArt": "AAC-29 empty ortho thumbnail, 17 native damage regions, separate engine fire alerts",
+      "flightAssist": "AAC-29 light and loaded; loaded runway start; both engine sides and partially damaged control surfaces across the family"
+    },
+    "progressiveDamage": {
+      "quality": "High",
+      "resolution": [
+        2560,
+        1440
+      ],
+      "scenario": "Native health damage to three selected pieces in an offline game. Initial frames were measured with the actual game camera and capture readbacks outside the timed interval.",
+      "runs": [
+        {
+          "case": "aac29-referencia-c",
+          "damageDllSha256": "503AB81BA6FACB29D78AADFC9DBC8026B5262B2AAB9D140FA7EA06D4BBCDBAB8",
+          "stages": [
+            {
+              "hp": 100,
+              "holes": 0,
+              "changed": 0,
+              "shellVisible": true,
+              "sootTriangles": 0,
+              "drained": 0.010594368,
+              "step_peak_ms": 0.0016000000000000458,
+              "step_peak_phase": "build soot",
+              "p99_ms": 20.584961999999997,
+              "complete_window_peak_ms": 26.4327984,
+              "step_during_slowest_frame_ms": 0.0010999999999999899
+            },
+            {
+              "hp": 60,
+              "holes": 241,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 9933,
+              "drained": 2.92513657,
+              "step_peak_ms": 5.109500000000001,
+              "step_peak_phase": "build soot",
+              "p99_ms": 16.354894372,
+              "complete_window_peak_ms": 33.877,
+              "step_during_slowest_frame_ms": 0.0
+            },
+            {
+              "hp": 30,
+              "holes": 298,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 11615,
+              "drained": 0.7672348,
+              "step_peak_ms": 0.6749000000000009,
+              "step_peak_phase": "build soot",
+              "p99_ms": 22.670546989000005,
+              "complete_window_peak_ms": 60.5878029,
+              "step_during_slowest_frame_ms": 0.0010000000000012221
+            }
+          ]
+        },
+        {
+          "case": "aac29-marcado-c",
+          "damageDllSha256": "110B6253B4F285C45BE5BD8637B73859CE8393D4E41088194C778FD75E4CCF93",
+          "stages": [
+            {
+              "hp": 100,
+              "holes": 0,
+              "changed": 0,
+              "shellVisible": true,
+              "sootTriangles": 0,
+              "drained": 0.0125837326,
+              "step_peak_ms": 0.0014000000000000123,
+              "step_peak_phase": "publish soot",
+              "p99_ms": 20.524045,
+              "complete_window_peak_ms": 24.9294014,
+              "step_during_slowest_frame_ms": 0.0009000000000000119
+            },
+            {
+              "hp": 60,
+              "holes": 241,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 9933,
+              "drained": 2.94218636,
+              "step_peak_ms": 1.8754000000000004,
+              "step_peak_phase": "prepare damage sampler",
+              "p99_ms": 17.838924768000002,
+              "complete_window_peak_ms": 30.2008,
+              "step_during_slowest_frame_ms": 0.018700000000000827
+            },
+            {
+              "hp": 30,
+              "holes": 298,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 11615,
+              "drained": 1.07461166,
+              "step_peak_ms": 0.4709000000000003,
+              "step_peak_phase": "clip / seam faces",
+              "p99_ms": 23.118182936000004,
+              "complete_window_peak_ms": 38.5204,
+              "step_during_slowest_frame_ms": 0.0
+            }
+          ]
+        },
+        {
+          "case": "aac29-marcado-d",
+          "damageDllSha256": "110B6253B4F285C45BE5BD8637B73859CE8393D4E41088194C778FD75E4CCF93",
+          "stages": [
+            {
+              "hp": 100,
+              "holes": 0,
+              "changed": 0,
+              "shellVisible": true,
+              "sootTriangles": 0,
+              "drained": 0.0107746124,
+              "step_peak_ms": 0.0016000000000000458,
+              "step_peak_phase": "publish soot",
+              "p99_ms": 26.028532,
+              "complete_window_peak_ms": 30.0299,
+              "step_during_slowest_frame_ms": 0.0010999999999999899
+            },
+            {
+              "hp": 60,
+              "holes": 241,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 9933,
+              "drained": 2.69456863,
+              "step_peak_ms": 2.3560000000000003,
+              "step_peak_phase": "prepare damage sampler",
+              "p99_ms": 14.720792000000001,
+              "complete_window_peak_ms": 37.7763977,
+              "step_during_slowest_frame_ms": 0.0010999999999992127
+            },
+            {
+              "hp": 30,
+              "holes": 298,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 11615,
+              "drained": 1.10441017,
+              "step_peak_ms": 0.4875000000000007,
+              "step_peak_phase": "clip / seam faces",
+              "p99_ms": 30.625299999999996,
+              "complete_window_peak_ms": 40.497,
+              "step_during_slowest_frame_ms": 0.0007999999999999119
+            }
+          ]
+        },
+        {
+          "case": "aac29-referencia-d",
+          "damageDllSha256": "503AB81BA6FACB29D78AADFC9DBC8026B5262B2AAB9D140FA7EA06D4BBCDBAB8",
+          "stages": [
+            {
+              "hp": 100,
+              "holes": 0,
+              "changed": 0,
+              "shellVisible": true,
+              "sootTriangles": 0,
+              "drained": 0.0070734024,
+              "step_peak_ms": 0.0014000000000000123,
+              "step_peak_phase": "build soot",
+              "p99_ms": 25.605906131,
+              "complete_window_peak_ms": 31.9975014,
+              "step_during_slowest_frame_ms": 0.0007000000000000339
+            },
+            {
+              "hp": 60,
+              "holes": 241,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 9933,
+              "drained": 3.10600853,
+              "step_peak_ms": 5.836,
+              "step_peak_phase": "build soot",
+              "p99_ms": 16.928184175,
+              "complete_window_peak_ms": 26.225,
+              "step_during_slowest_frame_ms": 0.0
+            },
+            {
+              "hp": 30,
+              "holes": 298,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 11615,
+              "drained": 0.8604946,
+              "step_peak_ms": 1.0193000000000012,
+              "step_peak_phase": "build soot",
+              "p99_ms": 34.433313999999996,
+              "complete_window_peak_ms": 52.9473,
+              "step_during_slowest_frame_ms": 0.0017999999999993577
+            }
+          ]
+        },
+        {
+          "case": "bastion-marcado",
+          "damageDllSha256": "110B6253B4F285C45BE5BD8637B73859CE8393D4E41088194C778FD75E4CCF93",
+          "stages": [
+            {
+              "hp": 100,
+              "holes": 0,
+              "changed": 0,
+              "shellVisible": true,
+              "sootTriangles": 0,
+              "drained": 0.009313583,
+              "step_peak_ms": 0.0011999999999999789,
+              "step_peak_phase": "idle",
+              "p99_ms": 35.62124,
+              "complete_window_peak_ms": 88.4463,
+              "step_during_slowest_frame_ms": 0.0010999999999999899
+            },
+            {
+              "hp": 60,
+              "holes": 295,
+              "changed": 11,
+              "shellVisible": true,
+              "sootTriangles": 12119,
+              "drained": 3.8504715,
+              "step_peak_ms": 6.0884,
+              "step_peak_phase": "find soot material",
+              "p99_ms": 32.796033030000004,
+              "complete_window_peak_ms": 138.3611,
+              "step_during_slowest_frame_ms": 0.07479999999999976
+            }
+          ]
+        },
+        {
+          "case": "courier-marcado",
+          "damageDllSha256": "110B6253B4F285C45BE5BD8637B73859CE8393D4E41088194C778FD75E4CCF93",
+          "stages": [
+            {
+              "hp": 100,
+              "holes": 0,
+              "changed": 0,
+              "shellVisible": true,
+              "sootTriangles": 0,
+              "drained": 0.0108852386,
+              "step_peak_ms": 0.018699999999999994,
+              "step_peak_phase": "publish soot",
+              "p99_ms": 17.695065,
+              "complete_window_peak_ms": 101.2931,
+              "step_during_slowest_frame_ms": 0.0015000000000000013
+            },
+            {
+              "hp": 60,
+              "holes": 241,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 10153,
+              "drained": 3.49603271,
+              "step_peak_ms": 1.8240000000000003,
+              "step_peak_phase": "prepare damage sampler",
+              "p99_ms": 38.588576163,
+              "complete_window_peak_ms": 100.9486,
+              "step_during_slowest_frame_ms": 0.017300000000000537
+            },
+            {
+              "hp": 30,
+              "holes": 298,
+              "changed": 12,
+              "shellVisible": true,
+              "sootTriangles": 11835,
+              "drained": 1.035841,
+              "step_peak_ms": 3.687000000000001,
+              "step_peak_phase": "publish soot",
+              "p99_ms": 12.048678,
+              "complete_window_peak_ms": 20.479,
+              "step_during_slowest_frame_ms": 0.0
+            }
+          ]
+        }
+      ],
+      "aac29GeometryParity": [
+        {
+          "pair": "c",
+          "hp": 100,
+          "holes": true,
+          "sootTriangles": true,
+          "skinDigest": true,
+          "sootDigest": true
+        },
+        {
+          "pair": "c",
+          "hp": 60,
+          "holes": true,
+          "sootTriangles": true,
+          "skinDigest": true,
+          "sootDigest": false
+        },
+        {
+          "pair": "c",
+          "hp": 30,
+          "holes": true,
+          "sootTriangles": true,
+          "skinDigest": true,
+          "sootDigest": false
+        },
+        {
+          "pair": "d",
+          "hp": 100,
+          "holes": true,
+          "sootTriangles": true,
+          "skinDigest": true,
+          "sootDigest": true
+        },
+        {
+          "pair": "d",
+          "hp": 60,
+          "holes": true,
+          "sootTriangles": true,
+          "skinDigest": true,
+          "sootDigest": false
+        },
+        {
+          "pair": "d",
+          "hp": 30,
+          "holes": true,
+          "sootTriangles": true,
+          "skinDigest": true,
+          "sootDigest": false
+        }
+      ],
+      "scope": "One aircraft per run. At 30% the Bastion also triggered a joint failure during an exploratory run and did not meet the attached-section capture condition."
+    }
+  },
+  "familyRuntimeBuildVersion": "0.3.3.8"
+}
