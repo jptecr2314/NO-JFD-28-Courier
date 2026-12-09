@@ -1,0 +1,67 @@
+{
+  "version": "0.3.4.1",
+  "gameVersion": "0.34.6",
+  "baseVersions": [
+    "0.3.3",
+    "0.3.3.5",
+    "0.3.3.6",
+    "0.3.3.7",
+    "0.3.3.8",
+    "0.3.4"
+  ],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "1BAD3E1D1274DE286A190E34B50791F9E9412C11C5CE5204C59B5CA9A44DD659"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "411960470525C01C2F0704BB1B0BA2F93FC35C344270D241752913455478D3E0"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "E1B684AE57515A01FB47D5E1619731D5CC75E6F011935433726287F1655ADE99"
+    },
+    {
+      "name": "Type12RetroKit.dll",
+      "sha256": "FAAEAF960943DA731DD7C55A688729D6035E85B65CC92F346F27DB6730E1F6D1"
+    },
+    {
+      "name": "meta.json",
+      "sha256": "0450614AF031DFF22A742A28718B419A6371A3277AF3D592D3F9110CF837D296"
+    },
+    {
+      "name": "README.txt",
+      "sha256": "C286D695E984E71C1224FA2FA4C9A78B230F5FF47D5DA49B9B1610AF984E68E4"
+    }
+  ],
+  "validation": {
+    "standaloneRetroKitInstalled": false,
+    "mode": "single-player Heartland",
+    "withPack": {
+      "rgm98RetrojetLanding": true,
+      "courierFitBothMethods": 10,
+      "vehicleProfiles": 16,
+      "version": "0.1.1",
+      "rgm98ParachuteLanding": true,
+      "nativeChutes": 6
+    },
+    "loadedRetroKitCopies": 1,
+    "withoutPack": {
+      "type12RetrojetLanding": true,
+      "packOptions": 0
+    }
+  },
+  "familyRuntimeBuildVersion": "0.3.4",
+  "embeddedRetroKit": {
+    "version": "0.5.0",
+    "sha256": "FAAEAF960943DA731DD7C55A688729D6035E85B65CC92F346F27DB6730E1F6D1",
+    "name": "Type12RetroKit.dll"
+  }
+}
