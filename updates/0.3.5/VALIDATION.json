@@ -1,0 +1,48 @@
+{
+  "version": "0.3.5",
+  "gameVersion": "0.34.6",
+  "baseVersions": [
+    "0.3.3",
+    "0.3.3.5",
+    "0.3.3.6",
+    "0.3.3.7",
+    "0.3.3.8",
+    "0.3.4",
+    "0.3.4.1",
+    "0.3.4.1+polish"
+  ],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "1BAD3E1D1274DE286A190E34B50791F9E9412C11C5CE5204C59B5CA9A44DD659"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "3A7FC9E269653420E049F5CD928D855AF36F6CE150232BC74635ADB35DFCFDEA"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "82C26DDBBC30D47AF2CD956B2E1A7FA80C7554B68B5207DB4E2C88781116E6CF"
+    }
+  ],
+  "validation": {
+    "channel": "preRelease",
+    "mode": "single-player",
+    "inGameCandidate": "0.3.4.1+polish",
+    "gameplayChangesSinceBench": false,
+    "notes": "See the 0.3.5 release notes for scenarios and limitations."
+  },
+  "familyRuntimeBuildVersion": "0.3.5",
+  "embeddedRetroKit": {
+    "version": "0.5.0",
+    "sha256": "FAAEAF960943DA731DD7C55A688729D6035E85B65CC92F346F27DB6730E1F6D1",
+    "name": "Type12RetroKit.dll"
+  },
+  "gameAssemblySha256": "BABDD626BBAB5F01E6C244150C1E77C57C131EE86967214E2E5CED6D813C2BCE"
+}
