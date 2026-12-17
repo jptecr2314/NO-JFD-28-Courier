@@ -1,57 +1,26 @@
-# JFD-28 Courier 0.3.3 — Balanced (prerelease)
+# Courier Family 0.3.5.1 | Cold Front
 
-## Fixes in 0.3.3
+**Nuclear Option 0.35 · Balanced · Single-player pre-release**
 
-- **Bastion bomb release:** the native 420-bomb preset now uses the current
-  eight forward-stowing bay panels. It no longer waits for the retired folding
-  door geometry. Native ammunition, projectiles and door-clearance checks stay
-  in use.
-- **Bastion breakup with a full AGM-68 bay:** synchronize the freshly created
-  rigid bodies once before the first physics step at the HeavyHangar spawn.
-  The reproduced initial pose mismatch no longer tears engines, wings and
-  the bay off while stationary. Joint strength, structural damage, store mass
-  and subsequent motion are unchanged; no load cap was added.
-- **Damage diagram on both aircraft:** the eight engine-fire captions fit
-  their warning slots, and empty red placeholder backgrounds no longer merge
-  into a rectangle over the aircraft diagram. Native alerts, colors, sounds
-  and part damage masks are preserved.
-- **Bastion wheels and landing gear:** apply the existing rubber/metal atlas
-  to the animated gear. The 28 wheels and their struts retain the correct
-  texture through all three native livery UV layouts. Courier gear was
-  already textured and follows its existing path.
+The JFD-28 Courier now loads vehicles and supplies through the same cargo manager as the C-75 Mercator. Pick **Custom Cargo** in **Cargo Bay**, open **Manage Cargo**, and add units to the deck. The list follows local stock and space limits. Clear the bay to start over.
 
-Includes the 0.3.1 fixes: free armament planning for the current bay doors,
-mixed gun/bomb release, hangar-door clearance before departure, assembled
-encyclopedia previews, and retrying a refused dorsal-fighter launch.
+The Courier has a continuous 31.98 × 6.10 m deck with 4.10 m of clearance and a 200 t cargo limit. Fuel and other equipment still count toward aircraft weight. The rear load exits first. **Vehicles / Parachute** switches to **Vehicles [RK]** for retrojet delivery in solo play. The choice applies to the vehicle bay and persists locally. Ground Units is optional and ships separately.
 
-### Validation
+### What changed
 
-Actual Offline game checks covered 872 AGM-68 with full fuel, a 75.4 m taxi
-and braking without lost parts; a native 420 to 419 bomb release with a real
-projectile; a mixed gun/bomb loadout with 27 native shots and no own damage;
-native damage/repair and engine-fire captions; and all 120 animated gear
-renderers, including 28 wheels, through UV0, UV1, UV2 and back to UV0.
-Gear closeups were inspected in the game. VALIDATION.json identifies exact
-tested binaries and the earlier tests reused for unchanged paths.
+- Updated all three airframes for 0.35, including damage, engine audio, cockpit warnings and saved weapon mounts.
+- Replaced the Courier's legacy slot organizer with native packing, cargo mass, deployment and HUD tracking. Rebuild old cargo presets in the new panel.
+- Updated the shared Type-12 Retro Kit to 0.5.1. It ships inside the package.
 
-No multiplayer test or new complete manual takeoff/landing cycle is claimed.
-The 420-bomb preset was checked through one real release, not full depletion.
-The model bundle, airframe-data DLL and Cargo Retro Landing Kit 0.4.1 are
-unchanged. The model intentionally retains its 0.3.0 filename.
+### Install
 
-## Requirements and installation
+1. Close the game. Use BepInEx 5 and Blueprinter 2.2.0.
+2. Install [Heavy Hangar 0.2.0](https://github.com/IornMan1213/NO-HeavyHangar/releases/tag/v0.2.0). Its original DLL fails on 0.35. For that version, use the separate **HeavyHangar-0.2.0-compat-NO035.zip** below. Replace only HeavyHangar.dll in its existing folder and keep the original model. Skip this step if you already have a compatible build.
+3. Merge **Balanced-Full.zip** into the game folder, replacing the previous Courier files. Use the full package even if upgrading from 0.3.5. The model bundle has changed.
+4. Keep one active copy of Type12RetroKit.dll. Update any other pack sharing it to the same version.
 
-Nuclear Option 0.34.6, BepInEx 5.4.23, Blueprinter 2.1.1 and HeavyHangar 0.2.0.
-Cargo Retro Landing Kit 0.4.1 is bundled. Close the game and replace the older
-Courier package through the mod manager, or use Install.ps1 from the ZIP.
-Keep one Courier/Bastion package active. Single-player and mission editor;
-the free armament organizer is SinglePlayer only. Multiplayer is unsupported.
+### Test scope
 
-## Credits
+Offline Free Flight on build 27462665. Checked spawn and wing damage on the Courier, Bastion and AAC-29, the native cargo panel, ramp release and retrojet touchdown. The Heavy Hangar compatibility DLL is an unofficial rebuild of IornMan1213's MIT-licensed code. Multiplayer, every loadout and every airfield remain unverified. Large breakups can still cause frame-time spikes.
 
-GE-87-3-A engines by MoistSquid, modified, CC BY 4.0:
-https://creativecommons.org/licenses/by/4.0/
-https://sketchfab.com/3d-models/ge-87-3-a-84ebcc9e701249cb9a229a794a962a2c
-MoistSquid does not endorse this mod. Earlier AI assistance: Claude (Anthropic);
-these fixes: Codex (OpenAI), for code, build/test tools and documentation.
-See the README for the complete feature history and known limitations.
+Developed with AI assistance. See the README for credits.
