@@ -1,26 +1,29 @@
-# Courier Family 0.3.5.1 | Cold Front
+# Courier Family 0.3.5.2 | Large Aircraft Hangar & cockpit startup
 
 **Nuclear Option 0.35 · Balanced · Single-player pre-release**
 
-The JFD-28 Courier now loads vehicles and supplies through the same cargo manager as the C-75 Mercator. Pick **Custom Cargo** in **Cargo Bay**, open **Manage Cargo**, and add units to the deck. The list follows local stock and space limits. Clear the bay to start over.
+The JFD-28 Courier, BG-280 Bastion and AAC-29 can now deploy from the stock **Large Aircraft Hangar**. Heavy Hangar is optional. Open the Courier family menu at a compatible base, choose your aircraft and wait for the doors to clear the wings before taxiing straight out. Mission restrictions, ownership and stock still apply.
 
-The Courier has a continuous 31.98 × 6.10 m deck with 4.10 m of clearance and a 200 t cargo limit. Fuel and other equipment still count toward aircraft weight. The rear load exits first. **Vehicles / Parachute** switches to **Vehicles [RK]** for retrojet delivery in solo play. The choice applies to the vehicle bay and persists locally. Ground Units is optional and ships separately.
+### What's new
 
-### What changed
+- **AAC-29 carrier operations.** The standard hangar cleared both a full wing of eight stock FS-20s and a single Darkreach on the central cradle. The departure logic checks the moving doors and allows room for the tail before closing.
+- **Courier and Bastion cockpit startup.** In the cockpit on the ground, advance the throttle or use Toggle Engine to start the native checks. The primary display shows your variant, fuel and electrical charge. The game controls the physical HUD/HMD sequence and the transition to operating instruments. Air starts skip the sequence.
+- **Airframe stability.** Corrected the physical joints between aircraft sections for the 0.35 physics update.
 
-- Updated all three airframes for 0.35, including damage, engine audio, cockpit warnings and saved weapon mounts.
-- Replaced the Courier's legacy slot organizer with native packing, cargo mass, deployment and HUD tracking. Rebuild old cargo presets in the new panel.
-- Updated the shared Type-12 Retro Kit to 0.5.1. It ships inside the package.
+### Installation
 
-### Install
+1. Close the game. Use BepInEx 5 and Blueprinter 2.2.0 with Nuclear Option 0.35.
+2. Extract **JFD-28-Courier-0.3.5.2-Balanced-Full.zip** into the game folder, replacing the previous Courier files. The runtime source archive is for developers.
+3. Keep one copy of the included Type12RetroKit.dll 0.5.1. Ground Units is optional. You do not need to install Heavy Hangar.
 
-1. Close the game. Use BepInEx 5 and Blueprinter 2.2.0.
-2. Install [Heavy Hangar 0.2.0](https://github.com/IornMan1213/NO-HeavyHangar/releases/tag/v0.2.0). Its original DLL fails on 0.35. For that version, use the separate **HeavyHangar-0.2.0-compat-NO035.zip** below. Replace only HeavyHangar.dll in its existing folder and keep the original model. Skip this step if you already have a compatible build.
-3. Merge **Balanced-Full.zip** into the game folder, replacing the previous Courier files. Use the full package even if upgrading from 0.3.5. The model bundle has changed.
-4. Keep one active copy of Type12RetroKit.dll. Update any other pack sharing it to the same version.
+### Cargo
 
-### Test scope
+Choose **Custom Cargo** in Cargo Bay, then **Manage Cargo**. The native panel respects available stock and space. The Courier carries up to 200 t on a 31.98 × 6.10 m deck with 4.10 m of clearance. The rear load exits first. Switch **Vehicles / Parachute** to **Vehicles [RK]** for retrojet delivery.
 
-Offline Free Flight on build 27462665. Checked spawn and wing damage on the Courier, Bastion and AAC-29, the native cargo panel, ramp release and retrojet touchdown. The Heavy Hangar compatibility DLL is an unofficial rebuild of IornMan1213's MIT-licensed code. Multiplayer, every loadout and every airfield remain unverified. Large breakups can still cause frame-time spikes.
+### Tested in Free Flight
+
+On build 27462665, all four configurations spawned and taxied out of the stock large hangar without losing parts or mounted aircraft. The family menu opened the correct preview for each owned aircraft. Courier and Bastion startup checks covered both inputs, camera changes, interrupted starts, respawns, air starts and legacy HUD mode. Physical HUD playback was verified through game telemetry.
+
+Multiplayer, every loadout and every airfield remain unverified. Large breakups can still cause frame-time spikes.
 
 Developed with AI assistance. See the README for credits.
