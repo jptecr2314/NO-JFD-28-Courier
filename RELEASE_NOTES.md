@@ -1,8 +1,8 @@
 # Courier Family 0.3.5.3 | JPTSA_OS
 
-**Nuclear Option 0.35 · Balanced · Single-player pre-release**
+**Nuclear Option 0.35 · Steam build 27504219 · Balanced · Single-player pre-release**
 
-The JFD-28 Courier and BG-280 Bastion now show their own aircraft during startup. Each animation uses 80 views of the corresponding in-game model. The primary display shows the full aircraft name, the JPTSA_OS profile and the live system checks.
+This build updates the spawn compatibility check for the current Steam hotfix. Update the game before installing. The JFD-28 Courier and BG-280 Bastion now show their own aircraft during startup. Each animation uses 80 views of the corresponding in-game model. The primary display shows the full aircraft name, the JPTSA_OS profile and the live system checks.
 
 - **Courier** loads `JFD_28_COURIER.jprfl`.
 - **Bastion** loads `BG_280_BASTION.jprfl`.
@@ -19,6 +19,6 @@ The stock Large Aircraft Hangar still supports all three aircraft. The AAC-29 Ca
 
 ### Test scope
 
-Tested offline on build 27462665 with throttle startup on the Courier and Toggle Engine on the Bastion. Checked the animated aircraft, profile titles, physical HUD startup events and return to normal instruments. The AAC-29 and cargo workflows were not retested for this display-only revision. Multiplayer remains unverified.
+Tested offline on build 27462665 with throttle startup on the Courier and Toggle Engine on the Bastion. Checked the animated aircraft, profile titles, physical HUD startup events and return to normal instruments. The AAC-29 spawned and taxied out of a stock Large Aircraft Hangar carrying a Darkreach. Cargo workflows were unchanged and were not retested for this revision. Multiplayer remains unverified.
 
 Developed with AI assistance. See the README for credits.
