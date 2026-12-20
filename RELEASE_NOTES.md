@@ -1,24 +1,18 @@
-# Courier Family 0.3.5.3 | JPTSA_OS
+# Courier Family 0.3.5.4 | Large Aircraft Hangar fix
 
-**Nuclear Option 0.35 · Steam build 27504219 · Balanced · Single-player pre-release**
+**Nuclear Option 0.35 · Steam build 27525286 · Balanced · Single-player pre-release**
 
-This build updates the spawn compatibility check for the current Steam hotfix. Update the game before installing. The JFD-28 Courier and BG-280 Bastion now show their own aircraft during startup. Each animation uses 80 views of the corresponding in-game model. The primary display shows the full aircraft name, the JPTSA_OS profile and the live system checks.
+The JFD-28 Courier and BG-280 Bastion are available again at the stock **Large Aircraft Hangar**. The AAC-29 also returns to the JFD/BG selector. **Heavy Hangar is optional.**
 
-- **Courier** loads `JFD_28_COURIER.jprfl`.
-- **Bastion** loads `BG_280_BASTION.jprfl`.
-- Shorter separators and a resized title keep the checks and filename readable.
-- In the cockpit on the ground, advance the throttle or use **Toggle Engine**. The game still controls ignition, audio and HUD/HMD timing.
+The Steam update changed the game assembly. Version 0.3.5.3 stopped during startup before it could register the aircraft with large hangars. That left JFD/BG greyed out even at a free BDF hangar. This update targets the new build and adds clearer diagnostics for future version mismatches.
 
-### Installation and updates
+### Install or update
 
-1. Close the game. Use BepInEx 5 and Blueprinter 2.2.0 with Nuclear Option 0.35.
-2. Extract **JFD-28-Courier-0.3.5.3-Balanced-Full.zip** into the game folder, replacing the previous Courier files. The runtime source ZIP is for developers.
-3. Keep one copy of the included Type12RetroKit.dll 0.5.1. Ground Units and Heavy Hangar remain optional.
+1. Close the game and check that Steam has updated it to build 27525286. Use BepInEx 5 and Blueprinter 2.2.0.
+2. Download **JFD-28-Courier-0.3.5.4-Balanced-Full.zip**. Extract into the game folder and replace the previous Courier files. Keep a single active copy of the family and Type12RetroKit.dll. The runtime source ZIP is for developers.
+3. In single-player, choose a friendly base with an available Large Aircraft Hangar. Open JFD/BG and pick your aircraft. Mission restrictions, funds, rank, stock and hangar occupancy still apply.
 
-The stock Large Aircraft Hangar still supports all three aircraft. The AAC-29 Carrier Wing and Courier's native **Custom Cargo → Manage Cargo** workflow are unchanged.
-
-### Test scope
-
-Tested offline on build 27462665 with throttle startup on the Courier and Toggle Engine on the Bastion. Checked the animated aircraft, profile titles, physical HUD startup events and return to normal instruments. The AAC-29 spawned and taxied out of a stock Large Aircraft Hangar carrying a Darkreach. Cargo workflows were unchanged and were not retested for this revision. Multiplayer remains unverified.
+The airframes, flight model, cargo system, Carrier Wing and included Retro Kit are unchanged from 0.3.5.3. Ground Units remains optional. Multiplayer is unverified.
 
 Developed with AI assistance. See the README for credits.
+

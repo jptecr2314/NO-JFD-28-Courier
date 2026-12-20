@@ -1,0 +1,40 @@
+{
+  "version": "0.3.5.4",
+  "gameVersion": "0.35",
+  "baseVersions": [],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "9ECFB76BFD7FDC909EE23C11BBAA7AED1F298B8B962C32C22D4A0947B64EACE6"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "78C0262743F29885BDAC59AF1C3FC5109B23A9F36B81E04C8C04DA4E003AC6F9"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "48A3692DE95753D61B2583CC7D5836EACC521A773F52814430DD3424363C217A"
+    }
+  ],
+  "validation": {
+    "channel": "preRelease",
+    "mode": "single-player",
+    "inGameCandidate": "0.3.5.4",
+    "gameplayChangesSinceBench": false,
+    "notes": "Large Aircraft Hangar compatibility update. The public model bundle, flight runtime and Retro Kit are unchanged."
+  },
+  "familyRuntimeBuildVersion": "0.3.5.1",
+  "embeddedRetroKit": {
+    "version": "0.5.1",
+    "sha256": "866B16D8875E4618C595354AE0E60DF8D6E30244DC0119D956B072F25D75524A",
+    "name": "Type12RetroKit.dll"
+  },
+  "gameAssemblySha256": "04AF2C0AA7544D3F8502FB5A69D18ABDCC4F261CC26978E0A2918D0FBAFCA915",
+  "steamBuild": "27525286"
+}
