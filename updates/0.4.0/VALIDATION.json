@@ -1,0 +1,44 @@
+{
+  "version": "0.4.0",
+  "gameVersion": "0.35",
+  "baseVersions": [],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "219E358DC32A8A20A8A5FB052A33CFC7EADF2687204E2F7A553CC989B49244D7"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "48F482B6511DFB1852936085FA84A5740BC02FE5ED239B43FE919903B510793D"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "C820F31D8DB01DA07D52AA4D299F3EF866C89D397D3A35AE2780CD8FBAB89F59"
+    }
+  ],
+  "validation": {
+    "channel": "preRelease",
+    "mode": "single-player",
+    "inGameCandidate": "0.4.0",
+    "notes": "Nuclear Option 0.35.3, Steam 27560655, BepInEx 5.4.23.6 and Blueprinter 2.2.1. Single-player tests covered both organizers, seven vehicle drops per run with and without Ground Units 0.1.6, and a ten-round AGM-68 salvo. Multiplayer is unverified."
+  },
+  "familyRuntimeBuildVersion": "0.4.0",
+  "embeddedRetroKit": {
+    "version": "0.5.1",
+    "sha256": "866B16D8875E4618C595354AE0E60DF8D6E30244DC0119D956B072F25D75524A",
+    "name": "Type12RetroKit.dll"
+  },
+  "gameAssemblySha256": "716C1218C0DE83DA54AED06AE0A4919E8BBAD53916B88112AF3E221C90EB73F6",
+  "steamBuild": "27560655",
+  "renderTableSha256": "1EC27AB4552AEAD2B6620DF6EF6F08542457AF9E22119323BE6133B116B89C39",
+  "aircraft": [
+    "jp_superheavy_ground_test",
+    "jp_bg280_bomber"
+  ]
+}
