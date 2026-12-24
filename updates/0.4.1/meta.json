@@ -1,0 +1,17 @@
+{
+  "id": "br.japensou.nuclearoption.superheavygroundtest",
+  "artifact": {
+    "fileName": "JFD-28-Courier-0.4.1-Balanced-JFD-BG.zip",
+    "version": "0.4.1",
+    "category": "preRelease",
+    "type": "plugin",
+    "gameVersion": "0.35",
+    "dependencies": [
+      {
+        "version": "2.2.1",
+        "id": "com.nikkorap.blueprinter"
+      }
+    ],
+    "downloadUrl": "https://github.com/jptecr2314/NO-JFD-28-Courier/releases/download/v0.4.1/JFD-28-Courier-0.4.1-Balanced-JFD-BG.zip"
+  }
+}

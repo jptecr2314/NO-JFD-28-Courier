@@ -1,0 +1,44 @@
+{
+  "version": "0.4.1",
+  "gameVersion": "0.35",
+  "baseVersions": [],
+  "requiredAssets": [
+    {
+      "name": "JFD-28 Courier_0.3.0.nobp",
+      "sha256": "219E358DC32A8A20A8A5FB052A33CFC7EADF2687204E2F7A553CC989B49244D7"
+    },
+    {
+      "name": "SuperheavyAirframeData.dll",
+      "sha256": "7C725E0057D11EE2FBDDF5E940663AAF2DC7AEB8A147A923346A094955ECC1A4"
+    }
+  ],
+  "files": [
+    {
+      "name": "CurrentAirframeDamage.dll",
+      "sha256": "FABE06726195097536E0E713B63FF1FDA5F96C902CB8AA34BEF59F5A94B76E9A"
+    },
+    {
+      "name": "SuperheavyGroundPhysics.dll",
+      "sha256": "0181F055A8DFEC9B45EAB9FB1C07440008E4CB58E0E6E85DC82B75238B004040"
+    }
+  ],
+  "validation": {
+    "channel": "preRelease",
+    "mode": "single-player",
+    "inGameCandidate": "0.4.1",
+    "notes": "Nuclear Option 0.35.4, Steam 27635720, BepInEx 5.4.23.6 and Blueprinter 2.2.2. Single-player compatibility update for Courier and Bastion. Multiplayer is unverified."
+  },
+  "familyRuntimeBuildVersion": "0.4.1",
+  "embeddedRetroKit": {
+    "version": "0.5.1",
+    "sha256": "866B16D8875E4618C595354AE0E60DF8D6E30244DC0119D956B072F25D75524A",
+    "name": "Type12RetroKit.dll"
+  },
+  "gameAssemblySha256": "675E0DC4BCFBDA736A83A52C03D519CB88C238F940F6CFCEA5C9026A3468E55C",
+  "steamBuild": "27635720",
+  "renderTableSha256": "1EC27AB4552AEAD2B6620DF6EF6F08542457AF9E22119323BE6133B116B89C39",
+  "aircraft": [
+    "jp_superheavy_ground_test",
+    "jp_bg280_bomber"
+  ]
+}
